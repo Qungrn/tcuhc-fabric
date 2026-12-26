@@ -48,7 +48,7 @@
 /uhc option pregenerateOnStart sub
 ```
 
-枚举常量名不区分大小写。主要取值为：`gameMode`：`NORMAL`、`SOLO`、`BOSS`、`GHOST`、`BOMBER`、`KING`、`HUNTER`、`GHOSTHUNTER`；`battleType`：`NORMAL`、`MARINE`、`ICARUS`；`levelType`：`DEFAULT`、`AMPLIFIED`、`LARGEBIOMES`；`difficulty`：`PEACEFUL`、`EASY`、`NORMAL`、`HARD`；`weather`：`NORMAL`、`CLEAR`、`RAIN`、`THUNDER`。布尔值可输入 `true`、`false` 或界面显示的中文值。
+枚举常量名不区分大小写。主要取值为：`gameMode`：`NORMAL`、`SOLO`、`BOSS`、`GHOST`、`BOMBER`、`KING`、`HUNTER`、`GHOSTHUNTER`、`UNDERGROUND`；`battleType`：`NORMAL`、`MARINE`、`ICARUS`；`levelType`：`DEFAULT`、`AMPLIFIED`、`LARGEBIOMES`；`difficulty`：`PEACEFUL`、`EASY`、`NORMAL`、`HARD`；`weather`：`NORMAL`、`CLEAR`、`RAIN`、`THUNDER`。布尔值可输入 `true`、`false` 或界面显示的中文值。
 
 ### 配置项列表
 
@@ -59,7 +59,7 @@
 | `levelType` | `DEFAULT` | `DEFAULT`、`AMPLIFIED`、`LARGEBIOMES` | 主世界地形类型。 |
 | `disableOceanBiomes` | `true` | 布尔值 | 非海战模式下把海洋群系替换为陆地。 |
 | `randomTeams` | `true` | 布尔值 | 随机分队或手动选队。 |
-| `teamCount` | `4` | 2–8，步长 1 | 普通模式队伍数量。 |
+| `teamCount` | `4` | 2–8，步长 1 | 普通、国王和地下模式的队伍数量。 |
 | `enemyCompass` | `true` | 布尔值 | 敌人指南针与持有提示总开关，所有模式立即生效。 |
 | `compassInterval` | `0` | 0–300 游戏秒，步长 5 | 0 为自动（普通 60 秒、猎人 1 秒）；1–300 为自定义，立即重新定位。 |
 | `difficulty` | `HARD` | 原版难度 | 对局难度。 |
@@ -78,7 +78,7 @@
 | `borderStartTime` | `1800` | 0–1,000,000 秒，步长 100 | 边界开始收缩的时间。 |
 | `borderEndTime` | `4800` | 0–1,000,000 秒，步长 100 | 第一次收缩结束的时间。 |
 | `netherCloseTime` | `4800` | 0–1,000,000 秒，步长 100 | 地狱和末地关闭时间。 |
-| `caveCloseTime` | `5100` | 0–1,000,000 秒，步长 100 | 洞穴关闭时间。 |
+| `caveCloseTime` | `5100` | 0–1,000,000 秒，步长 100 | 洞穴关闭时间，也是[地下模式](../underground.md)进入终圈的时间。 |
 | `greenhandTime` | `4800` | 0–1,000,000 秒，步长 100 | 新手保护持续时间。 |
 | `merchantFrequency` | `1.0` | 0–10，步长 0.05 | 商人生成倍率。 |
 | `oreFrequency` | `4` | 0–100，步长 1 | 可变矿物生成频率。 |

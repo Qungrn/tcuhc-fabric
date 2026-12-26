@@ -233,6 +233,7 @@ public class BookNBT {
 				// player of each team. Without this branch the book renders only the observer row,
 				// so nobody can join a team and /uhc start always refuses with "有玩家未选队".
 				case KING:
+				case UNDERGROUND:
 				case NORMAL: {
 					text.append(createTextEvent(line, "/uhc select 9", "点击加入随机队伍", Formatting.BLACK));
 					for (int i = 0; i < teamCount; i++) {
@@ -284,6 +285,7 @@ public class BookNBT {
 			case HUNTER:
 			case GHOSTHUNTER:
 			case NORMAL:
+			case UNDERGROUND:
 			case KING: {
 				for (UhcGameTeam team : gameManager.getUhcPlayerManager().getTeams()) {
 					MutableText text = Text.literal(team.getColorfulTeamName() + "\n\n");

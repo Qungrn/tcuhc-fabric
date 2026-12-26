@@ -1,6 +1,7 @@
 package me.fallenbreath.tcuhc.mixins.entity;
 
 import me.fallenbreath.tcuhc.UhcGameManager;
+import me.fallenbreath.tcuhc.UndergroundMode;
 import me.fallenbreath.tcuhc.UhcGamePlayer;
 import me.fallenbreath.tcuhc.interfaces.IPlayerInventory;
 import net.minecraft.component.DataComponentTypes;
@@ -61,6 +62,11 @@ public abstract class PlayerEntityMixin extends LivingEntity
 		((IPlayerInventory)playerInventory).dropAllItemsWithoutClear();
 	}
 
+	@Inject(method = "handleFallDamage", at = @At("HEAD"), cancellable = true)
+	private void ignoreShortFalls(float distance, float multiplier, DamageSource source, CallbackInfoReturnable<Boolean> cir) {
+		if (source.isOf(DamageTypes.FALL) && UndergroundMode.safeFall(distance)) cir.setReturnValue(false);
+	}
+
 	@Redirect(
 			method = "damage",
 			at = @At(
@@ -70,6 +76,7 @@ public abstract class PlayerEntityMixin extends LivingEntity
 	)
 	private boolean modifyAndRecordDamage(LivingEntity livingEntity, DamageSource source, float amount)
 	{
+		if (source.isOf(DamageTypes.FALL)) amount = UndergroundMode.fallDamage(amount);
 		float modified = UhcGameManager.instance.modifyPlayerDamage(amount);
 
 		PlayerEntity self = (PlayerEntity)(Object)this;

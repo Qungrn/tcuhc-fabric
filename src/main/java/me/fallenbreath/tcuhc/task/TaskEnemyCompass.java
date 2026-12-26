@@ -1,6 +1,8 @@
 package me.fallenbreath.tcuhc.task;
 
 import me.fallenbreath.tcuhc.UhcGameManager;
+import me.fallenbreath.tcuhc.FinalCircleCompass;
+import me.fallenbreath.tcuhc.UndergroundMode;
 import me.fallenbreath.tcuhc.UhcGamePlayer;
 import me.fallenbreath.tcuhc.UhcPlayerManager;
 import me.fallenbreath.tcuhc.util.CompassHint;
@@ -63,7 +65,10 @@ public class TaskEnemyCompass extends Task.TaskTimer {
 				clear(viewer);
 				continue;
 			}
-			boolean holding = isPlainCompass(viewer.getMainHandStack()) || isPlainCompass(viewer.getOffHandStack());
+			boolean navigating = UndergroundMode.active() && (FinalCircleCompass.matches(viewer.getMainHandStack())
+				|| FinalCircleCompass.matches(viewer.getOffHandStack()));
+			if (navigating) visible.remove(id);
+			boolean holding = !navigating && (isPlainCompass(viewer.getMainHandStack()) || isPlainCompass(viewer.getOffHandStack()));
 			// The existing spawn-position compass only works in the Overworld. Do not
 			// show a believable arrow beside a randomly spinning Nether compass.
 			if (!viewer.getWorld().getRegistryKey().equals(World.OVERWORLD)) {

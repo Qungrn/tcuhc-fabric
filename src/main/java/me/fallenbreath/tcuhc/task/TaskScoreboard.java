@@ -5,6 +5,7 @@
 package me.fallenbreath.tcuhc.task;
 
 import me.fallenbreath.tcuhc.UhcGameManager;
+import me.fallenbreath.tcuhc.UndergroundMode;
 import me.fallenbreath.tcuhc.UhcGamePlayer;
 import me.fallenbreath.tcuhc.UhcGameTeam;
 import me.fallenbreath.tcuhc.UhcPlayerManager;
@@ -39,6 +40,7 @@ public class TaskScoreboard extends TaskTimer {
 	private final List<UhcGamePlayer> participants = new ArrayList<>();
 	private final List<UhcGameTeam> participatingTeams = new ArrayList<>();
 	
+	private final String caveLine;
 	private Scoreboard scoreboard;
 	private ScoreboardObjective objective;
 	
@@ -60,6 +62,7 @@ public class TaskScoreboard extends TaskTimer {
 		playerManager.getTeams().forEach(team -> {
 			if (team.getPlayerCount() > 0) participatingTeams.add(team);
 		});
+		caveLine = UndergroundMode.active() ? "地下终圈：" : lines[3];
 		
 		scoreboard = UhcGameManager.instance.getMainScoreboard();
 		if ((objective = scoreboard.getNullableObjective(scoreName)) == null) {
@@ -67,7 +70,7 @@ public class TaskScoreboard extends TaskTimer {
 		}
 		objective.setDisplayName(Text.literal(displayName));
 		// A previous match or an older save may still contain late-game boundary rows.
-		for (String oldLine : new String[] { SAFE_HEIGHT, BORDER_CENTER,
+		for (String oldLine : new String[] { SAFE_HEIGHT, BORDER_CENTER, lines[3], "地下终圈：",
 				"边界最低 Y：", "边界最高 Y：", "边界中心 X：", "边界中心 Z：" }) {
 			scoreboard.removeScore(ScoreHolder.fromName(oldLine), objective);
 		}
@@ -75,7 +78,7 @@ public class TaskScoreboard extends TaskTimer {
 		setTimeRow(lines[0], gameTime);
 		scoreboard.getOrCreateScore(ScoreHolder.fromName(lines[1]), objective).setScore(borderStart / 2);
 		setTimeRow(lines[2], netherTime);
-		setTimeRow(lines[3], caveTime);
+		setTimeRow(caveLine, caveTime);
 		updateSurvivalCounts();
 		
 		UhcGameManager.instance.addTask(new TaskNetherCave());
@@ -95,7 +98,7 @@ public class TaskScoreboard extends TaskTimer {
 		ScoreAccess score = scoreboard.getOrCreateScore(ScoreHolder.fromName(lines[0]), objective);
 		int timeRemaining = score.getScore();
 		setTimeRow(lines[0], timeRemaining - 1);
-		if (timeRemaining == gameTime - startTime) {
+		if (timeRemaining == gameTime - startTime && (!UndergroundMode.active() || startTime < caveTime)) {
 			UhcGameManager.instance.addTask(new TaskBorderReminder());
 		}
 		scoreboard.getOrCreateScore(ScoreHolder.fromName(lines[1]), objective).setScore(getBorderPosition() / 2);
@@ -103,8 +106,8 @@ public class TaskScoreboard extends TaskTimer {
 		score = scoreboard.getOrCreateScore(ScoreHolder.fromName(lines[2]), objective);
 		setTimeRow(lines[2], Math.max(0, score.getScore() - 1));
 
-		score = scoreboard.getOrCreateScore(ScoreHolder.fromName(lines[3]), objective);
-		setTimeRow(lines[3], Math.max(0, score.getScore() - 1));
+		score = scoreboard.getOrCreateScore(ScoreHolder.fromName(caveLine), objective);
+		setTimeRow(caveLine, Math.max(0, score.getScore() - 1));
 
 		if (UhcGameManager.getGameMode() == UhcGameManager.EnumMode.HUNTER && timeRemaining == 0) {
 			UhcGameManager.instance.onTeamWin(UhcGameManager.instance.getUhcPlayerManager().getPreyTeam());

@@ -1,0 +1,50 @@
+﻿普通爆破弓
+/give @s minecraft:bow[custom_data={TcUhcTunnelBow:1b},enchantments={levels:{"minecraft:infinity":1}},custom_name='{"text":"爆破弓"}'] 1
+
+Pro Max 三连发
+/give @s minecraft:bow[custom_data={TcUhcProBow:"BURST",TcUhcTunnelBow:1b},enchantments={levels:{"minecraft:infinity":1}},custom_name='{"text":"爆炸弓 Pro Max · 三连发"}',lore=['{"text":"每隔 0.2 秒沿原方向射出一箭，共三箭"}','{"text":"每箭命中岩壁开辟 3×3 的通道"}']] 1
+
+Pro Max 多重射击
+/give @s minecraft:bow[custom_data={TcUhcProBow:"SPREAD",TcUhcTunnelBow:1b},enchantments={levels:{"minecraft:infinity":1}},custom_name='{"text":"爆炸弓 Pro Max · 多重射击"}',lore=['{"text":"左、中、右同时射出三箭"}','{"text":"每箭命中岩壁开辟 3×3 的通道"}']] 1
+
+普通箭 ×1
+/give @s minecraft:arrow 1
+
+爆破弓升级核心 ×3
+/give @s minecraft:amethyst_shard[custom_data={TcUhcBowCore:1b},custom_name='{"text":"爆破弓升级核心"}',lore=['{"text":"在工作台中央放弓，另放三枚核心"}','{"text":"三连发：左列或右列竖放"}','{"text":"多重射击：上排或下排横放"}']] 3
+
+工作台
+/give @s minecraft:crafting_table 1
+
+末影珍珠
+/give @s minecraft:ender_pearl 1
+
+遁影石
+/give @s minecraft:heart_of_the_sea[custom_data={TcUhcEscapeStone:1b},custom_name='{"text":"遁影石"}',lore=['{"text":"右键随机瞬移至周围 15～25 格"}','{"text":"仅传送自己，成功后消耗一枚"}']] 1
+
+TNT 快速铺设器
+/give @s minecraft:prismarine_shard[custom_data={TcUhcTntDeployer:1b},custom_name='{"text":"TNT 快速铺设器"}',lore=['{"text":"右键向前铺设两列 TNT，每隔一格一排"}','{"text":"射程 30 格，最远一排 4 秒后爆炸"}','{"text":"一次性，内含 30 个 TNT，使用后请撤退"}']] 1
+
+终圈指南针（开局后手持绑定）
+/give @s minecraft:compass[custom_data={TcUhcFinalCompass:1b}] 1
+
+效率 100 钻石镐
+/give @s minecraft:diamond_pickaxe[enchantments={levels:{"minecraft:efficiency":100}}] 1
+
+TNT ×64
+/give @s minecraft:tnt 64
+
+打火石
+/give @s minecraft:flint_and_steel 1
+
+抗火药水
+/give @s minecraft:potion[potion_contents={potion:"minecraft:fire_resistance"}] 1
+
+隐身药水
+/give @s minecraft:potion[potion_contents={potion:"minecraft:invisibility"}] 1
+
+速度药水
+/give @s minecraft:potion[potion_contents={potion:"minecraft:swiftness"}] 1
+
+金苹果
+/give @s minecraft:golden_apple 1

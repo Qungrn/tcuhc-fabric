@@ -48,7 +48,7 @@ Examples:
 /uhc option pregenerateOnStart sub
 ```
 
-Enum inputs accept constant names without case sensitivity. The principal values are `gameMode`: `NORMAL`, `SOLO`, `BOSS`, `GHOST`, `BOMBER`, `KING`, `HUNTER`, `GHOSTHUNTER`; `battleType`: `NORMAL`, `MARINE`, `ICARUS`; `levelType`: `DEFAULT`, `AMPLIFIED`, `LARGEBIOMES`; `difficulty`: `PEACEFUL`, `EASY`, `NORMAL`, `HARD`; and `weather`: `NORMAL`, `CLEAR`, `RAIN`, `THUNDER`. Boolean input accepts `true` or `false` (and the displayed Chinese equivalents).
+Enum inputs accept constant names without case sensitivity. The principal values are `gameMode`: `NORMAL`, `SOLO`, `BOSS`, `GHOST`, `BOMBER`, `KING`, `HUNTER`, `GHOSTHUNTER`, `UNDERGROUND`; `battleType`: `NORMAL`, `MARINE`, `ICARUS`; `levelType`: `DEFAULT`, `AMPLIFIED`, `LARGEBIOMES`; `difficulty`: `PEACEFUL`, `EASY`, `NORMAL`, `HARD`; and `weather`: `NORMAL`, `CLEAR`, `RAIN`, `THUNDER`. Boolean input accepts `true` or `false` (and the displayed Chinese equivalents).
 
 ### Option catalog
 
@@ -59,7 +59,7 @@ Enum inputs accept constant names without case sensitivity. The principal values
 | `levelType` | `DEFAULT` | `DEFAULT`, `AMPLIFIED`, `LARGEBIOMES` | Overworld terrain style. |
 | `disableOceanBiomes` | `true` | boolean | Replace ocean biomes with land outside Marine mode. |
 | `randomTeams` | `true` | boolean | Assign teams randomly instead of manually. |
-| `teamCount` | `4` | 2–8, step 1 | Number of teams in Normal mode. |
+| `teamCount` | `4` | 2–8, step 1 | Team count for Normal, King and Underground. |
 | `enemyCompass` | `true` | boolean | Enable enemy compass tracking and held-item hints in all modes; applies immediately. |
 | `compassInterval` | `0` | 0–300 game seconds, step 5 | 0 selects the mode default (60 seconds normally, 1 for hunter modes); 1–300 overrides it and triggers a fresh fix immediately. |
 | `difficulty` | `HARD` | vanilla difficulty | Match difficulty. |
@@ -78,7 +78,7 @@ Enum inputs accept constant names without case sensitivity. The principal values
 | `borderStartTime` | `1800` | 0–1,000,000 seconds, step 100 | Time when border shrinking starts. |
 | `borderEndTime` | `4800` | 0–1,000,000 seconds, step 100 | Time when the first shrink ends. |
 | `netherCloseTime` | `4800` | 0–1,000,000 seconds, step 100 | Time when Nether and End access closes. |
-| `caveCloseTime` | `5100` | 0–1,000,000 seconds, step 100 | Time when caves close. |
+| `caveCloseTime` | `5100` | 0–1,000,000 seconds, step 100 | Time when caves close or the final phase of Underground begins. |
 | `greenhandTime` | `4800` | 0–1,000,000 seconds, step 100 | Greenhand protection duration. |
 | `merchantFrequency` | `1.0` | 0–10, step 0.05 | Merchant-generation multiplier. |
 | `oreFrequency` | `4` | 0–100, step 1 | Variable ore-generation frequency. |

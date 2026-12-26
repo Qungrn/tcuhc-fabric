@@ -4,6 +4,7 @@
 
 package me.fallenbreath.tcuhc.task;
 
+import me.fallenbreath.tcuhc.UndergroundMode;
 import me.fallenbreath.tcuhc.UhcGameColor;
 import me.fallenbreath.tcuhc.UhcGameManager;
 import me.fallenbreath.tcuhc.UhcGameTeam;
@@ -11,7 +12,7 @@ import me.fallenbreath.tcuhc.UhcPlayerManager;
 import me.fallenbreath.tcuhc.task.Task.TaskTimer;
 import me.fallenbreath.tcuhc.util.TitleUtil;
 import net.minecraft.advancement.AdvancementProgress;
-import net.minecraft.enchantment.EnchantmentHelper;
+import net.minecraft.enchantment.Enchantment;
 import net.minecraft.enchantment.Enchantments;
 import net.minecraft.component.DataComponentTypes;
 import net.minecraft.component.type.DyedColorComponent;
@@ -19,18 +20,12 @@ import net.minecraft.component.type.PotionContentsComponent;
 import net.minecraft.entity.EquipmentSlot;
 import net.minecraft.entity.effect.StatusEffectInstance;
 import net.minecraft.entity.effect.StatusEffects;
-import net.minecraft.entity.player.PlayerInventory;
 import net.minecraft.item.ItemStack;
 import net.minecraft.item.Items;
 import net.minecraft.potion.Potions;
-import net.minecraft.registry.Registry;
+import net.minecraft.registry.RegistryKey;
 import net.minecraft.registry.RegistryKeys;
-import net.minecraft.registry.Registries;
-import net.minecraft.registry.entry.RegistryEntry;
 import net.minecraft.server.network.ServerPlayerEntity;
-
-import java.util.Collections;
-import java.util.Optional;
 import net.minecraft.stat.Stats;
 import net.minecraft.text.Text;
 import net.minecraft.util.DyeColor;
@@ -86,10 +81,13 @@ public class TaskTitleCountDown extends TaskTimer {
 				});
 
 				// give invisibility and shiny potion to player for ghost mode
-					switch (UhcGameManager.getGameMode()) {
-						case BOMBER:
-							this.getGamePlayer().addBomberModeEffect();
-						case GHOST:
+				switch (UhcGameManager.getGameMode()) {
+					case UNDERGROUND:
+						UndergroundMode.giveKit(player);
+						break;
+					case BOMBER:
+						this.getGamePlayer().addBomberModeEffect();
+					case GHOST:
 						this.getGamePlayer().addGhostModeEffect();
 						ItemStack shinyPotion = createShinyPotion();
 						player.getInventory().insertStack(shinyPotion);
@@ -141,20 +139,9 @@ public class TaskTitleCountDown extends TaskTimer {
 		UhcGameManager.instance.addTask(new TaskEnemyCompass());
 	}
 
-	private static RegistryEntry<net.minecraft.enchantment.Enchantment> getEnchantment(net.minecraft.registry.RegistryKey<net.minecraft.enchantment.Enchantment> key) {
-		Registry<net.minecraft.enchantment.Enchantment> enchantmentRegistry = (Registry<net.minecraft.enchantment.Enchantment>) Registries.REGISTRIES.get(RegistryKeys.ENCHANTMENT.getValue());
-		if (enchantmentRegistry == null) {
-			throw new IllegalStateException("Missing enchantment registry");
-		}
-		return enchantmentRegistry.getEntry(key).orElseThrow(RuntimeException::new);
-	}
-
-	private static void setEnchantments(ItemStack stack, java.util.function.Consumer<net.minecraft.component.type.ItemEnchantmentsComponent.Builder> consumer) {
-		EnchantmentHelper.apply(stack, consumer);
-	}
-
-	private static void addEnchantment(ItemStack stack, net.minecraft.registry.RegistryKey<net.minecraft.enchantment.Enchantment> key, int level) {
-		setEnchantments(stack, builder -> builder.set(getEnchantment(key), level));
+	private static void addEnchantment(ItemStack stack, RegistryKey<Enchantment> key, int level) {
+		var enchantments = UhcGameManager.instance.getOverWorld().getRegistryManager().getWrapperOrThrow(RegistryKeys.ENCHANTMENT);
+		stack.addEnchantment(enchantments.getOrThrow(key), level);
 	}
 
 	private static ItemStack createShinyPotion()

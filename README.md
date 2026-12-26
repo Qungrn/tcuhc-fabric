@@ -6,7 +6,7 @@ This branch targets **Minecraft 1.21.1** and currently builds **TC UHC 1.2.9**.
 
 ## Features
 
-- Eight match modes: Normal, Solo, Boss, Ghost, Bomber, King, Hunter, and Ghost Hunter.
+- Nine match modes: Normal, Solo, Boss, Ghost, Bomber, King, Hunter, Ghost Hunter, and [Underground](docs/underground.md).
 - Normal, Marine, and Icarus battle types with mode-specific terrain and equipment behavior.
 - In-game books for team selection, match configuration, and administrative adjustment.
 - Configurable teams, difficulty, weather, borders, match phases, loot, ores, merchants, mobs, and pre-generation.
@@ -149,6 +149,8 @@ The project is distributed under the terms in [LICENSE](LICENSE).
 ---
 
 ## 中文简介
+
+[地下模式玩法与测试指令](docs/underground.md)适用于 Minecraft 1.21.1。管理员在配置书的「游戏模式」中选择「地下」，或在停服时将 `uhc.properties` 中的 `gameMode` 设为 `UNDERGROUND`。请先备份旧存档，并使用独立测试世界。
 
 TC UHC 是一个服务端 Fabric 模组，用于组织完整的极限生存竞技对局。当前分支支持 Minecraft 1.21.1、Fabric Loader 0.15.0 及以上版本和 Java 21；原版客户端无需安装模组即可加入。可选的世界预生成缓冲区会在服务器空闲时为每个配置预设准备 3 个世界槽位，并允许管理员通过一次重启启用已就绪的世界；该功能默认关闭，填充槽位需要自动重启两次。安装、编译、自动测试和发布流程见上文，全部缓冲区命令、状态与安全限制请参阅[简体中文命令参考](docs/commands/zh-CN.md#世界预生成缓冲区)。
 

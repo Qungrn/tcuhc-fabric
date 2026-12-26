@@ -103,12 +103,12 @@ public class Options {
 		instance = this;
 		uhcOptionsFile = optionsFile;
 
-		addOption(new Option("gameMode", "游戏模式", new OptionType.EnumType(EnumMode.class), EnumMode.NORMAL).addTask(taskReselectTeam).setDescription("UHC 对局模式，普通为经典规则，单人为一人一队，Boss 为特殊 Boss 模式。"));
+		addOption(new Option("gameMode", "游戏模式", new OptionType.EnumType(EnumMode.class), EnumMode.NORMAL).addTask(taskReselectTeam).setDescription("UHC 对局模式，普通为经典规则，单人为一人一队，Boss 为特殊 Boss 模式，地下模式提供分层出生、爆破弓和垂直缩圈。"));
 		addOption(new Option("battleType", "战斗类型", new OptionType.EnumType(EnumBattleType.class), EnumBattleType.NORMAL).addTask(taskReselectTeam).setDescription("UHC 战斗类型，普通为经典规则，鞘翅模式为空战，海战为水域战斗。"));
 		addOption(new Option("levelType", "地形类型", new OptionType.EnumType(UhcGameManager.EnumLevelType.class), UhcGameManager.EnumLevelType.DEFAULT).addTask(taskReselectTeam).setDescription("世界地形类型，默认是原版地形，放大化为夸张地形。"));
 		addOption(new Option("disableOceanBiomes", "禁用海洋群系", new OptionType.BooleanType(), true).addTask(taskReselectTeam).setDescription("非海战模式下不生成任何海洋群系，海洋区域改为同温度的陆地群系，世界以大陆为主。海战模式始终使用纯海洋地形。修改后需要 /uhc regen 重新生成世界才会生效。"));
 		addOption(new Option("randomTeams", "随机分队", new OptionType.BooleanType(), true).addTask(taskReselectTeam).setDescription("队伍随机分配还是手动选择，在单人模式下无效。"));
-		addOption(new Option("teamCount", "队伍数量", new OptionType.IntegerType(2, 8, 1), 4).addTask(taskReselectTeam).setDescription("不同队伍的数量，只在普通模式下生效。"));
+		addOption(new Option("teamCount", "队伍数量", new OptionType.IntegerType(2, 8, 1), 4).addTask(taskReselectTeam).setDescription("普通、国王和地下模式的队伍数量。"));
 		addOption(new Option("enemyCompass", "敌人指南针", new OptionType.BooleanType(), true).setDescription("启用指南针敌人定位及持有时的方向、距离提示。关闭后恢复普通指南针指向，不移除物品；所有模式立即生效。"));
 		addOption(new Option("compassInterval", "定位间隔", new OptionType.IntegerType(0, 300, 5), 0).setDescription("两次敌人定位之间的游戏秒数：0 为自动（普通模式 60 秒，猎人/幽灵猎人 1 秒），1～300 为自定义秒数。左右按钮每次增减 5 秒，也可点击数值直接输入；修改后立即重新定位。"));
 
@@ -130,7 +130,7 @@ public class Options {
 		addOption(new Option("borderStartTime", "边界开始时间", new OptionType.IntegerType(0, 1000000, 100), 1800).setDescription("世界边界开始收缩的时间。"));
 		addOption(new Option("borderEndTime", "边界结束时间", new OptionType.IntegerType(0, 1000000, 100), 4800).setDescription("世界边界停止收缩的时间。"));
 		addOption(new Option("netherCloseTime", "地狱关闭时间", new OptionType.IntegerType(0, 1000000, 100), 4800).setDescription("地狱与末地被禁用的时间。"));
-		addOption(new Option("caveCloseTime", "洞穴关闭时间", new OptionType.IntegerType(0, 1000000, 100), 5100).setDescription("洞穴被禁用的时间。"));
+		addOption(new Option("caveCloseTime", "洞穴关闭时间", new OptionType.IntegerType(0, 1000000, 100), 5100).setDescription("洞穴被禁用的时间，地下模式在此时进入终圈。"));
 		addOption(new Option("greenhandTime", "新手保护时长", new OptionType.IntegerType(0, 1000000, 100), 4800).setDescription("新手保护持续的时间。"));
 
 		addOption(new Option("merchantFrequency", "商人频率", new OptionType.FloatType(0.0f, 10.0f, 0.05f), 1.0f).setNeedToSave().setDescription("商人出现的频率。"));

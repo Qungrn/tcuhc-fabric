@@ -73,6 +73,12 @@ public class UhcGameManager extends Taskable {
 
 	private boolean isGamePlaying;
 	private boolean isGameEnded;
+	private int undergroundCeiling = UndergroundMode.START_MAX_Y;
+	private BlockPos undergroundFinalCenter;
+
+	public BlockPos getUndergroundFinalCenter() { return undergroundFinalCenter; }
+	public int getUndergroundCeiling() { return undergroundCeiling; }
+	public void setUndergroundCeiling(int y) { undergroundCeiling = y; }
 	
 	private boolean isPregenerating;
 	private static boolean preloaded;
@@ -488,6 +494,11 @@ public class UhcGameManager extends Taskable {
 		configManager.stopConfiguring();
 		playerManager.setupIngameTeams();
 		playerManager.spreadPlayers();
+		if (getGameMode() == EnumMode.UNDERGROUND) {
+			undergroundCeiling = UndergroundMode.START_MAX_Y;
+			undergroundFinalCenter = TaskNetherCave.planUndergroundCenter(uhcOptions, rand);
+			this.addTask(new UndergroundCaches(getOverWorld()));
+		}
 		this.destroySpawnPlatform();
 		this.addTask(new TaskTitleCountDown(10, 80, 20));
 	}
@@ -629,6 +640,7 @@ public class UhcGameManager extends Taskable {
 			for (UhcGamePlayer player : playerManager.getAllPlayers()) {
 				player.tick();
 			}
+			UndergroundMode.maintainEffects();
 			bossInfo.ifPresent(info -> playerManager.getBossPlayer().getRealPlayer().ifPresent(player -> info.setPercent(player.getHealth() / player.getMaxHealth())));
 		} catch (Exception e) {
 			e.printStackTrace();
@@ -778,10 +790,12 @@ public class UhcGameManager extends Taskable {
 	public BlockPos buildSmallHouse(BlockPos pos, DyeColor color) {
 		World world = getOverWorld();
 		world.getBlockState(pos);
-		pos = world.getTopPosition(Heightmap.Type.MOTION_BLOCKING, pos).down();
+		boolean underground = getGameMode() == EnumMode.UNDERGROUND;
+		pos = underground ? pos.down()
+				: world.getTopPosition(Heightmap.Type.MOTION_BLOCKING, pos).down();
 		ColorUtil.ColorfulBlocks colorfulBlocks = ColorUtil.fromColor(color);
 		BlockState floor = colorfulBlocks.wool.getDefaultState();
-		BlockState wall = colorfulBlocks.glassPane.getDefaultState();
+		BlockState wall = (underground ? colorfulBlocks.glass : colorfulBlocks.glassPane).getDefaultState();
 		BlockState ceiling = colorfulBlocks.glass.getDefaultState();
 		for (int x = -3; x <= 3; x++) {
 			for (int z = -3; z <= 3; z++) {
@@ -798,6 +812,7 @@ public class UhcGameManager extends Taskable {
 				}
 			}
 		}
+		if (underground) world.setBlockState(pos.up(4), Blocks.SEA_LANTERN.getDefaultState());
 		world.setBlockState(pos.up(), Blocks.CHEST.getDefaultState());
 		return pos.up();
 	}
@@ -815,9 +830,13 @@ public class UhcGameManager extends Taskable {
 	 * border always shrinks before the game ends, even when the configured times exceed gameTime.
 	 */
 	public static int[] getScaledBorderTimes() {
-		int gameTime = Options.instance.getIntegerOptionValue("gameTime");
-		int startTime = Options.instance.getIntegerOptionValue("borderStartTime");
-		int endTime = Options.instance.getIntegerOptionValue("borderEndTime");
+		return getScaledBorderTimes(Options.instance);
+	}
+
+	public static int[] getScaledBorderTimes(Options options) {
+		int gameTime = options.getIntegerOptionValue("gameTime");
+		int startTime = options.getIntegerOptionValue("borderStartTime");
+		int endTime = options.getIntegerOptionValue("borderEndTime");
 		if (endTime > gameTime) {
 			double scale = (double) gameTime / Math.max(1.0, endTime);
 			startTime = (int) Math.round(startTime * scale);
@@ -837,7 +856,8 @@ public class UhcGameManager extends Taskable {
 		BOMBER(false),
 		KING(true),
 		HUNTER(false),
-		GHOSTHUNTER(false);
+		GHOSTHUNTER(false),
+		UNDERGROUND(true);
 
 		private final boolean deathRegen;
 
@@ -864,6 +884,7 @@ public class UhcGameManager extends Taskable {
 				case KING: return "国王";
 				case HUNTER: return "猎人";
 				case GHOSTHUNTER: return "幽灵猎人";
+				case UNDERGROUND: return "地下";
 				default: return name();
 			}
 		}

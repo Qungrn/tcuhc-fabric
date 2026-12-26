@@ -26,17 +26,17 @@ def main() -> int:
     if hasattr(sys.stdout, "reconfigure"):
         sys.stdout.reconfigure(encoding="utf-8", errors="replace")
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("--allow-local", action="store_true", help="allow modifying the local run directory")
+    parser.add_argument("--allow-local", action="store_true", help="allow running an isolated local test server")
     parser.add_argument("--timeout", type=int, default=180)
     args = parser.parse_args()
     if not os.environ.get("CI") and not args.allow_local:
-        parser.error("this creates a fresh run directory; pass --allow-local outside CI")
+        parser.error("this creates build/smoke-server; pass --allow-local outside CI")
 
-    run = ROOT / "run"
-    run.mkdir(exist_ok=True)
+    run = ROOT / "build" / "smoke-server"
+    run.mkdir(parents=True, exist_ok=True)
     (run / "eula.txt").write_text("eula=true\n", encoding="utf-8")
     (run / "server.properties").write_text(
-        "online-mode=false\nserver-port=0\nlevel-name=ci-smoke-world\n"
+        "online-mode=false\nserver-ip=127.0.0.1\nserver-port=0\nlevel-name=ci-smoke-world\n"
         "view-distance=2\nsimulation-distance=2\nmax-tick-time=-1\n",
         encoding="utf-8",
     )
@@ -47,7 +47,7 @@ def main() -> int:
 
     gradle = str(ROOT / "gradlew.bat") if os.name == "nt" else str(ROOT / "gradlew")
     process = subprocess.Popen(
-        [gradle, "runServer", "--console=plain"], cwd=ROOT,
+        [gradle, "runServer", "-PtcuhcSmokeTest", "--console=plain"], cwd=ROOT,
         stdin=subprocess.PIPE, stdout=subprocess.PIPE, stderr=subprocess.STDOUT,
         text=True, encoding="utf-8", errors="replace", bufsize=1,
     )
