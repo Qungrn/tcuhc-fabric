@@ -60,11 +60,11 @@ public class Options {
 		instance = this;
 		uhcOptionsFile = optionsFile;
 
-		addOption(new Option("gameMode", "Game Mode", new OptionType.EnumType(EnumMode.class), EnumMode.NORMAL).addTask(taskReselectTeam).setDescription("UHC Game Mode, normal for original rules, solo for one player one team, boss for hungryartist_."));
+		addOption(new Option("gameMode", "Game Mode", new OptionType.EnumType(EnumMode.class), EnumMode.NORMAL).addTask(taskReselectTeam).setDescription("UHC Game Mode, normal for original rules, solo for one player one team, boss for hungryartist_, underground for team mining with explosive bows."));
 		addOption(new Option("battleType", "Battle Type", new OptionType.EnumType(EnumBattleType.class), EnumBattleType.NORMAL).addTask(taskReselectTeam).setDescription("UHC Battle Type, normal for original rules, icarus for fight with elytra, marine for fight in ocean."));
 		addOption(new Option("levelType", "Level Type", new OptionType.EnumType(UhcGameManager.EnumLevelType.class), UhcGameManager.EnumLevelType.DEFAULT).addTask(taskReselectTeam).setDescription("Level Type, default for original terrain, amplified for amplified terrain."));
 		addOption(new Option("randomTeams", "Random Team", new OptionType.BooleanType(), true).addTask(taskReselectTeam).setDescription("Form teams randomly or manually, doesn't work on solo mode."));
-		addOption(new Option("teamCount", "Team Count", new OptionType.IntegerType(2, 8, 1), 4).addTask(taskReselectTeam).setDescription("Count of different teams, only works on normal mode."));
+		addOption(new Option("teamCount", "Team Count", new OptionType.IntegerType(2, 8, 1), 4).addTask(taskReselectTeam).setDescription("Count of different teams, used in normal, king and underground modes."));
 
 		addOption(new Option("difficulty", "Difficulty", new OptionType.EnumType(Difficulty.class), Difficulty.HARD).setDescription("Difficulty of game"));
 		addOption(new Option("weather", "Weather", new OptionType.EnumType(UhcGameManager.Weather.class), UhcGameManager.Weather.NORMAL).setDescription("Weather of game"));
@@ -84,7 +84,7 @@ public class Options {
 		addOption(new Option("borderStartTime", "Start Time", new OptionType.IntegerType(0, 1000000, 100), 1800).setDescription("The time that border starts to shrink."));
 		addOption(new Option("borderEndTime", "End Time", new OptionType.IntegerType(0, 1000000, 100), 4800).setDescription("The time that border stops shrinking."));
 		addOption(new Option("netherCloseTime", "Nether Time", new OptionType.IntegerType(0, 1000000, 100), 4800).setDescription("When does the nether and the end become forbidden."));
-		addOption(new Option("caveCloseTime", "Cave Time", new OptionType.IntegerType(0, 1000000, 100), 5100).setDescription("When does the caves become forbidden."));
+		addOption(new Option("caveCloseTime", "Cave Time", new OptionType.IntegerType(0, 1000000, 100), 5100).setDescription("When caves close, or when the final underground border starts in UNDERGROUND mode."));
 		addOption(new Option("greenhandTime", "GH Time", new OptionType.IntegerType(0, 1000000, 100), 4800).setDescription("Length of greenhand protection."));
 
 		addOption(new Option("merchantFrequency", "Merchants", new OptionType.FloatType(0.0f, 10.0f, 0.05f), 1.0f).setNeedToSave().setDescription("Frequency that merchants appears."));

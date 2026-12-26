@@ -5,7 +5,9 @@
 package me.fallenbreath.tcuhc.task;
 
 import com.google.common.collect.Lists;
+import me.fallenbreath.tcuhc.FinalCircleCompass;
 import me.fallenbreath.tcuhc.UhcGameManager;
+import me.fallenbreath.tcuhc.UndergroundMode;
 import me.fallenbreath.tcuhc.UhcGamePlayer;
 import me.fallenbreath.tcuhc.options.Options;
 import me.fallenbreath.tcuhc.task.Task.TaskTimer;
@@ -39,6 +41,27 @@ public class TaskNetherCave extends TaskTimer {
 
 	public static final String[] lines = { "Border Min Y:", "Border Max Y:", "Border Center X:", "Border Center Z:" };
 
+	// Use the scheduled border size at the start of the last phase, not the opening border.
+	public static BlockPos planUndergroundCenter(Options options, Random random) {
+		int start = options.getIntegerOptionValue("borderStartTime");
+		int end = options.getIntegerOptionValue("borderEndTime");
+		int time = options.getIntegerOptionValue("caveCloseTime");
+		int size = options.getIntegerOptionValue("borderStart");
+		int endSize = options.getIntegerOptionValue("borderEnd");
+		if (time >= end) size = endSize;
+		else if (time > start) size = (int) (size + (endSize - size) * ((double) (time - start) / (end - start)));
+		return rollCenter(Math.max(1, size / 2), random);
+	}
+
+	private static BlockPos rollCenter(int radius, Random random) {
+		int x = 0, z = 0;
+		while ((long) x * x + (long) z * z < (long) radius * radius / 4) {
+			x = random.nextInt(radius * 2) - radius;
+			z = random.nextInt(radius * 2) - radius;
+		}
+		return new BlockPos(x, (UndergroundMode.FINAL_MIN_Y + UndergroundMode.FINAL_MAX_Y) / 2, z);
+	}
+
 	public TaskNetherCave() {
 		super(0, 20);
 		Options options = Options.instance;
@@ -51,7 +74,10 @@ public class TaskNetherCave extends TaskTimer {
 	@Override
 	public void onTimer() {
 		if (this.hasFinished()) return;
-		if (!UhcGameManager.instance.isGamePlaying() || UhcGameManager.instance.hasGameEnded()) this.setCanceled();
+		if (!UhcGameManager.instance.isGamePlaying() || UhcGameManager.instance.hasGameEnded()) {
+			this.setCanceled();
+			return;
+		}
 		int timeRemaining = UhcGameManager.instance.getGameTimeRemaining();
 		int timePast = gameTime - timeRemaining;
 //		if (timeRemaining == 0) this.setCanceled();
@@ -72,21 +98,27 @@ public class TaskNetherCave extends TaskTimer {
 		}
 
 		ServerWorld world = UhcGameManager.instance.getOverWorld();
+		boolean underground = UndergroundMode.active();
 		int caveTime = caveCloseTime - timePast;
+		if (underground) {
+			int top = UndergroundMode.ceiling(timePast, Math.min(gameTime, caveCloseTime));
+			UhcGameManager.instance.setUndergroundCeiling(top);
+			applyHeightLimits(world, combatPlayers, UndergroundMode.FINAL_MIN_Y, top, true);
+		}
 		if (caveTime > 0 && caveTime <= 120 && caveTime % 30 == 0) {
-			UhcGameManager.instance.broadcastMessage(Formatting.DARK_RED + "Caves will be closed in " + caveTime + " seconds.");
+			UhcGameManager.instance.broadcastMessage(Formatting.DARK_RED + (underground ? "Underground final border starts in " : "Caves will be closed in ") + caveTime + " seconds.");
 		} else if (caveTime == 0) {
-			UhcGameManager.instance.broadcastMessage(Formatting.DARK_RED + "Caves closed.");
+			UhcGameManager.instance.broadcastMessage(Formatting.DARK_RED + (underground ? "Underground final border started." : "Caves closed."));
 			WorldBorder border = UhcGameManager.instance.getOverWorld().getWorldBorder();
 			int finalSize = Math.max((int) border.getSize() / 2, 1);
-			Random random = new Random();
-			while (finalX * finalX + finalZ * finalZ < finalSize * finalSize / 4) {
-				finalX = random.nextInt(finalSize * 2) - finalSize;
-				finalZ = random.nextInt(finalSize * 2) - finalSize;
-			}
+			BlockPos target = underground ? UhcGameManager.instance.getUndergroundFinalCenter() : rollCenter(finalSize, new Random());
+			finalX = target.getX();
+			finalZ = target.getZ();
 
 			finalTime = Math.max(gameTime - caveCloseTime, finalSize * 2 - borderFinal);
 			border.interpolateSize(border.getSize(), borderFinal, finalTime * 1000L);
+
+			if (underground) return;
 
 			List<Integer> heights = Lists.newArrayList();
 			int sampleSize = borderFinal / 2;
@@ -134,29 +166,14 @@ public class TaskNetherCave extends TaskTimer {
 
 			Scoreboard scoreboard = UhcGameManager.instance.getMainScoreboard();
 			ScoreboardObjective objective = scoreboard.getObjective(TaskScoreboard.scoreName);
-			scoreboard.getPlayerScore(lines[0], objective).setScore((int) Math.ceil(minY));
-			scoreboard.getPlayerScore(lines[1], objective).setScore((int) Math.floor(maxY));
+			if (!underground) applyHeightLimits(world, combatPlayers, minY, maxY, false);
 			scoreboard.getPlayerScore(lines[2], objective).setScore(Math.round(partial * finalX));
 			scoreboard.getPlayerScore(lines[3], objective).setScore(Math.round(partial * finalZ));
 
-			for (UhcGamePlayer player : combatPlayers) {
-				player.getRealPlayer().ifPresent(playermp -> {
-					if (glow) playermp.addStatusEffect(new StatusEffectInstance(StatusEffects.GLOWING, 200, 0, false, false));
-					if (playermp.getEntityWorld().getRegistryKey() == World.OVERWORLD) {
-						if (playermp.getPos().getY() < minY || playermp.getPos().getY() > maxY)
-							playermp.damage(DamageSource.IN_WALL, 1.0f);
-
-						double particleY = -1;
-						if (playermp.getPos().getY() < minY + 5)
-							particleY = minY + 3;
-						if (playermp.getPos().getY() > maxY - 5)
-							particleY = maxY - 2;
-						if (particleY > 0) {
-							playermp.getWorld().spawnParticles(playermp, ParticleTypes.PORTAL, false,
-									playermp.getPos().getX(), particleY, playermp.getPos().getZ(), 100, 2, 0, 2, 0);
-						}
-					}
-				});
+			if (glow) {
+				for (UhcGamePlayer player : combatPlayers) {
+					player.getRealPlayer().ifPresent(p -> p.addStatusEffect(new StatusEffectInstance(StatusEffects.GLOWING, 200, 0, false, false)));
+				}
 			}
 
 			if (caveTime <= finalTime) {
@@ -166,4 +183,30 @@ public class TaskNetherCave extends TaskTimer {
 		}
 	}
 
+	private void applyHeightLimits(ServerWorld world, Iterable<UhcGamePlayer> combatPlayers,
+								   float minY, float maxY, boolean underground) {
+		Scoreboard scoreboard = UhcGameManager.instance.getMainScoreboard();
+		ScoreboardObjective objective = scoreboard.getObjective(TaskScoreboard.scoreName);
+		scoreboard.getPlayerScore(lines[0], objective).setScore((int) Math.ceil(minY));
+		scoreboard.getPlayerScore(lines[1], objective).setScore((int) Math.floor(maxY));
+		for (UhcGamePlayer player : combatPlayers) {
+			player.getRealPlayer().ifPresent(playermp -> {
+				if (playermp.getEntityWorld().getRegistryKey() == World.OVERWORLD) {
+					if (underground) FinalCircleCompass.guide(playermp, UhcGameManager.instance.getUndergroundFinalCenter());
+					if (playermp.getPos().getY() < minY || playermp.getPos().getY() > maxY)
+						playermp.damage(DamageSource.IN_WALL, 1.0f);
+
+					double particleY = Double.NaN;
+					if (playermp.getPos().getY() < minY + 5)
+						particleY = minY + 3;
+					if (playermp.getPos().getY() > maxY - 5)
+						particleY = maxY - 2;
+					if (!Double.isNaN(particleY) && (underground || particleY > 0)) {
+						playermp.getWorld().spawnParticles(playermp, ParticleTypes.PORTAL, false,
+								playermp.getPos().getX(), particleY, playermp.getPos().getZ(), 100, 2, 0, 2, 0);
+					}
+				}
+			});
+		}
+	}
 }

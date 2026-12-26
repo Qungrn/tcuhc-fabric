@@ -123,6 +123,7 @@ public class BookNBT {
 			text.append(createTextEvent(line, "/uhc select 9", "Select to fight", Formatting.BLACK));
 		else {
 			switch ((UhcGameManager.EnumMode) options.getOptionValue("gameMode")) {
+				case UNDERGROUND:
 				case NORMAL: {
 					text.append(createTextEvent(line, "/uhc select 9", "Select to join random team", Formatting.BLACK));
 					for (int i = 0; i < teamCount; i++) {
@@ -174,6 +175,7 @@ public class BookNBT {
 			case HUNTER:
 			case GHOSTHUNTER:
 			case NORMAL:
+			case UNDERGROUND:
 			case KING: {
 				for (UhcGameTeam team : gameManager.getUhcPlayerManager().getTeams()) {
 					BaseText text = new LiteralText(team.getColorfulTeamName() + "\n\n");

@@ -1,6 +1,8 @@
 package me.fallenbreath.tcuhc.mixins.core;
 
 import me.fallenbreath.tcuhc.UhcGameManager;
+import me.fallenbreath.tcuhc.UndergroundMode;
+import net.minecraft.world.World;
 import net.minecraft.network.ClientConnection;
 import net.minecraft.server.PlayerManager;
 import net.minecraft.server.network.ServerPlayerEntity;
@@ -28,6 +30,15 @@ public abstract class PlayerManagerMixin
 	private void playerJoinHook(ClientConnection connection, ServerPlayerEntity player, CallbackInfo ci)
 	{
 		UhcGameManager.instance.onPlayerJoin(player);
+	}
+
+	// Repair a blocked spawn before vanilla can fall back to the surface.
+	@Inject(method = "respawnPlayer", at = @At("HEAD"))
+	private void prepareUndergroundSpawn(ServerPlayerEntity player, boolean alive, CallbackInfoReturnable<ServerPlayerEntity> cir) {
+		if (!alive && UndergroundMode.active()) {
+			BlockPos feet = UndergroundMode.respawn(UhcGameManager.instance.getOverWorld(), player, null);
+			player.setSpawnPoint(World.OVERWORLD, feet, 0, true, false);
+		}
 	}
 
 	@Inject(

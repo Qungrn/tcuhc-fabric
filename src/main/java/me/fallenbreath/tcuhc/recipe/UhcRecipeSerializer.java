@@ -8,6 +8,8 @@ public class UhcRecipeSerializer
 	public static final SpecialRecipeSerializer<RecipeArmorRepair> REPAIR_ARMOR = UhcRegistry.registerRecipeSerializer("crafting_repair_armor", new SpecialRecipeSerializer<>(RecipeArmorRepair::new));
 	public static final SpecialRecipeSerializer<RecipeGoldenApple> GOLDEN_APPLE = UhcRegistry.registerRecipeSerializer("crafting_golden_apple", new SpecialRecipeSerializer<>(RecipeGoldenApple::new));
 
+	public static final SpecialRecipeSerializer<RecipeProBow> PRO_BOW = UhcRegistry.registerRecipeSerializer("crafting_pro_bow", new SpecialRecipeSerializer<>(RecipeProBow::new));
+
 	public static void noop()
 	{
 	}

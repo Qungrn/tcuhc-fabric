@@ -5,6 +5,7 @@
 package me.fallenbreath.tcuhc.task;
 
 import me.fallenbreath.tcuhc.UhcGameManager;
+import me.fallenbreath.tcuhc.UndergroundMode;
 import me.fallenbreath.tcuhc.UhcGamePlayer;
 import me.fallenbreath.tcuhc.UhcGameTeam;
 import me.fallenbreath.tcuhc.UhcPlayerManager;
@@ -27,6 +28,7 @@ public class TaskScoreboard extends TaskTimer {
 	public static final String displayName = "UHC Game";
 	public static final String[] lines = { "Time Remaining:", "Border Radius:", "Nether Close:", "Cave Close:" };
 	
+	private final String caveLine;
 	private Scoreboard scoreboard;
 	private ScoreboardObjective objective;
 	
@@ -41,6 +43,7 @@ public class TaskScoreboard extends TaskTimer {
 		endTime = options.getIntegerOptionValue("borderEndTime");
 		netherTime = options.getIntegerOptionValue("netherCloseTime");
 		caveTime = options.getIntegerOptionValue("caveCloseTime");
+		caveLine = UndergroundMode.active() ? "Final Border:" : lines[3];
 		
 		scoreboard = UhcGameManager.instance.getMainScoreboard();
 		if ((objective = scoreboard.getObjective(scoreName)) == null) {
@@ -50,7 +53,7 @@ public class TaskScoreboard extends TaskTimer {
 		scoreboard.getPlayerScore(lines[0], objective).setScore(gameTime);
 		scoreboard.getPlayerScore(lines[1], objective).setScore(borderStart / 2);
 		scoreboard.getPlayerScore(lines[2], objective).setScore(netherTime);
-		scoreboard.getPlayerScore(lines[3], objective).setScore(caveTime);
+		scoreboard.getPlayerScore(caveLine, objective).setScore(caveTime);
 		
 		UhcGameManager.instance.addTask(new TaskNetherCave());
 	}
@@ -75,10 +78,10 @@ public class TaskScoreboard extends TaskTimer {
 			score.setScore(Math.max(0, score.getScore() - 1));
 		else scoreboard.resetPlayerScore(lines[2], objective);
 
-		score = scoreboard.getPlayerScore(lines[3], objective);
+		score = scoreboard.getPlayerScore(caveLine, objective);
 		if (score.getScore() > 0)
 			score.setScore(Math.max(0, score.getScore() - 1));
-		else scoreboard.resetPlayerScore(lines[3], objective);
+		else scoreboard.resetPlayerScore(caveLine, objective);
 
 		switch (UhcGameManager.getGameMode()) {
 			case HUNTER:

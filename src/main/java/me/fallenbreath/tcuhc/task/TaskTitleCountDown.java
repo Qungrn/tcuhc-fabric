@@ -4,6 +4,7 @@
 
 package me.fallenbreath.tcuhc.task;
 
+import me.fallenbreath.tcuhc.UndergroundMode;
 import me.fallenbreath.tcuhc.UhcGameColor;
 import me.fallenbreath.tcuhc.UhcGameManager;
 import me.fallenbreath.tcuhc.UhcGameTeam;
@@ -80,6 +81,9 @@ public class TaskTitleCountDown extends TaskTimer {
 
 				// give invisibility and shiny potion to player for ghost mode
 				switch (UhcGameManager.getGameMode()) {
+					case UNDERGROUND:
+						UndergroundMode.giveKit(player);
+						break;
 					case BOMBER:
 						this.getGamePlayer().addBomberModeEffect();
 					case GHOST:

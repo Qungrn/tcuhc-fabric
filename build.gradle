@@ -1,12 +1,10 @@
 plugins {
 	id 'fabric-loom' version '0.10-SNAPSHOT'
 	id 'maven-publish'
-
-	// https://github.com/Juuxel/LoomQuiltflower
-	id 'io.github.juuxel.loom-quiltflower-mini' version '1.1.0'
 }
 
 repositories {
+	mavenCentral()
 	maven {
 		url 'https://masa.dy.fi/maven'
 	}
@@ -30,14 +28,20 @@ def fabricApiModules = [
 ]
 
 dependencies {
+	testImplementation 'junit:junit:4.13.2'
+	testImplementation 'org.mockito:mockito-inline:4.11.0'
+
 	//to change the versions see the gradle.properties file
 	minecraft "com.mojang:minecraft:${project.minecraft_version}"
 	mappings "net.fabricmc:yarn:${project.yarn_mappings}:v2"
 	modImplementation "net.fabricmc:fabric-loader:${project.loader_version}"
 
-	modRuntimeOnly 'com.github.astei:lazydfu:0.1.2'
-	modRuntimeOnly "carpet:fabric-carpet:1.18-1.4.56+v211130"
-	modRuntimeOnly 'com.github.CaffeineMC.lithium-fabric:lithium:mc1.18.1-0.7.6'
+	// Optional development server mods are not needed for a release build.
+	if (project.hasProperty('devMods')) {
+		modRuntimeOnly 'com.github.astei:lazydfu:0.1.2'
+		modRuntimeOnly "carpet:fabric-carpet:1.18-1.4.56+v211130"
+		modRuntimeOnly 'com.github.CaffeineMC.lithium-fabric:lithium:mc1.18.1-0.7.6'
+	}
 
 	fabricApiModules.each {
 		modImplementation fabricApi.module(it, project.fabric_api_version)
@@ -89,4 +93,10 @@ publishing {
 		// uncomment to publish to the local maven
 		// mavenLocal()
 	}
+}
+
+test {
+	// Keep Minecraft logs and automatically generated UHC options out of the project root.
+	workingDir = file("$buildDir/test-server")
+	doFirst { workingDir.mkdirs() }
 }
