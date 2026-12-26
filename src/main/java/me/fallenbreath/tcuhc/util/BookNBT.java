@@ -65,6 +65,9 @@ public class BookNBT {
 	}
 
 	private static String getOptionDisplayValue(Option option) {
+		if (option.getId().equals("undergroundChestFrequency")) {
+			return option.getStringValue() + "×";
+		}
 		if (option.getId().equals("compassInterval")) {
 			return option.getIntegerValue() == 0 ? "自动" : option.getIntegerValue() + "秒";
 		}
@@ -191,6 +194,7 @@ public class BookNBT {
 						.append(createOptionText(options.getOption("merchantFrequency")))
 						.append(createOptionText(options.getOption("oreFrequency")))
 						.append(createOptionText(options.getOption("chestFrequency")))
+						.append(createOptionText(options.getOption("undergroundChestFrequency")))
 						.append(createOptionText(options.getOption("trappedChestFrequency")))
 						.append(createOptionText(options.getOption("chestItemFrequency")))
 						.append(createOptionText(options.getOption("mobCount")))

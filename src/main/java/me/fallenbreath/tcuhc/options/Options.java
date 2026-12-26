@@ -136,6 +136,7 @@ public class Options {
 		addOption(new Option("merchantFrequency", "商人频率", new OptionType.FloatType(0.0f, 10.0f, 0.05f), 1.0f).setNeedToSave().setDescription("商人出现的频率。"));
 		addOption(new Option("oreFrequency", "矿物频率", new OptionType.IntegerType(0, 100, 1), 4).setNeedToSave().setDescription("钻石、青金石和金矿等可变矿物的生成频率。"));
 		addOption(new Option("chestFrequency", "奖励宝箱", new OptionType.FloatType(0.0f, 10.0f, 0.1f), 1.0f).setNeedToSave().setDescription("奖励宝箱生成的频率。"));
+		addOption(new Option("undergroundChestFrequency", "地下宝箱", new OptionType.FloatType(0.0f, 4.0f, 0.25f), 1.0f).setDescription("地下模式补给房和工坊的生成倍率（0～4）。1 为原数量，0 关闭新生成。开局生效，不影响已有箱子和出生箱。"));
 		addOption(new Option("trappedChestFrequency", "空宝箱", new OptionType.FloatType(0.0f, 1.0f, 0.05f), 0.2f).setNeedToSave().setDescription("空奖励宝箱的出现频率。"));
 		addOption(new Option("chestItemFrequency", "宝箱掉落", new OptionType.FloatType(0.0f, 10.0f, 0.1f), 1.0f).setNeedToSave().setDescription("奖励宝箱内可变物品的生成频率。"));
 		addOption(new Option("mobCount", "怪物数量", new OptionType.IntegerType(10, 300, 10), 70).setNeedToSave().setDescription("调整世界中的怪物数量。"));

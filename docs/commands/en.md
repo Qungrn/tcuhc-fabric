@@ -83,6 +83,7 @@ Enum inputs accept constant names without case sensitivity. The principal values
 | `merchantFrequency` | `1.0` | 0–10, step 0.05 | Merchant-generation multiplier. |
 | `oreFrequency` | `4` | 0–100, step 1 | Variable ore-generation frequency. |
 | `chestFrequency` | `1.0` | 0–10, step 0.1 | Bonus-chest frequency. |
+| `undergroundChestFrequency` | `1.0` | 0–4, step 0.25 | Underground supply room and workshop density. 1 preserves the original density and 0 disables new rooms. Applies at match start without terrain regeneration. |
 | `trappedChestFrequency` | `0.2` | 0–1, step 0.05 | Empty/trapped bonus-chest share. |
 | `chestItemFrequency` | `1.0` | 0–10, step 0.1 | Variable chest-loot multiplier. |
 | `mobCount` | `70` | 10–300, step 10 | Monster population target. |

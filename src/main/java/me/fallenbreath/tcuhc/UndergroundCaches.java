@@ -44,11 +44,13 @@ public final class UndergroundCaches extends Task.TaskTimer {
 			new PersistentState.Type<>(Visited::new, (tag, registries) -> Visited.read(tag), DataFixTypes.SAVED_DATA_COMMAND_STORAGE);
 	private final ServerWorld world;
 	private final Visited visited;
+	private final float frequency;
 	private final Set<Long> checked = new HashSet<>();
 
-	UndergroundCaches(ServerWorld world) {
+	UndergroundCaches(ServerWorld world, float frequency) {
 		super(0, 5);
 		this.world = world;
+		this.frequency = frequency;
 		this.visited = world.getPersistentStateManager().getOrCreate(STATE_TYPE, STATE_KEY);
 	}
 
@@ -111,7 +113,13 @@ public final class UndergroundCaches extends Task.TaskTimer {
 
 	// The same workshop gets the same roll during generation and legacy migration.
 	static ItemStack workshopReward(long seed, BlockPos center) {
-		return new Random(seed ^ MathHelper.hashCode(center)).nextBoolean() ? EscapeStone.create() : new ItemStack(Items.ENDER_PEARL);
+		return new ItemStack(new Random(seed ^ MathHelper.hashCode(center)).nextBoolean() ? Items.CHORUS_FRUIT : Items.ENDER_PEARL);
+	}
+
+	// A 32-block region has |x| < 1,000,000 even at the world limit. Give each
+	// additional pair a disjoint range while retaining every original save key.
+	private static long regionKey(int x, int z, int layer) {
+		return ChunkPos.toLong(x + (layer << 21), z);
 	}
 
 	@Override
@@ -120,36 +128,49 @@ public final class UndergroundCaches extends Task.TaskTimer {
 			setCanceled();
 			return;
 		}
+		// Always visit the original layer for legacy upgrades, even with generation off.
+		int layers = Math.max(1, (int) Math.ceil(frequency));
 		int budget = 3;
 		for (ServerPlayerEntity player : world.getPlayers()) {
 			int rx = player.getBlockX() >> 5;
 			int rz = player.getBlockZ() >> 5;
 			for (BlockPos region : BlockPos.iterateOutwards(new BlockPos(rx, 0, rz), 2, 0, 2)) {
-				int x = region.getX(), z = region.getZ();
-				long key = ChunkPos.toLong(x, z);
-				if (checked.contains(key)) continue;
-				long seed = world.getSeed() ^ (x * 341873128712L + z * 132897987541L);
-				Random random = new Random(seed);
-				BlockPos center = site(x, z, random);
-				if (!world.isChunkLoaded(center)) continue;
-				checked.add(key);
-
-				// The original single-level rooms used the same seed but a different Y roll.
-				Random legacy = new Random(seed);
-				BlockPos old = new BlockPos(coordinate(x, legacy), -26 + legacy.nextInt(5), coordinate(z, legacy));
-				if (world.isChunkLoaded(old)) upgrade(old, visited.shouldGiveGold(legacy));
-				if (visited.regions.contains(key)) {
-					if (!old.equals(center)) upgrade(center, visited.shouldGiveGold(random));
-				} else {
-					generate(x, z, center, random);
+				for (int layer = 0; layer < layers; layer++) {
+					if (visit(region.getX(), region.getZ(), layer) && --budget == 0) return;
 				}
-				if (!visited.workshops.contains(key) || visited.pendingRewards.contains(key)) {
-					prepareWorkshop(x, z, new Random(seed ^ 0x62A3D91FL));
-				}
-				if (!visited.pendingBookChunks.isEmpty()) updateOldBooks(x, z);
-				if (--budget == 0) return;
 			}
 		}
+	}
+
+	private boolean visit(int x, int z, int layer) {
+		long key = regionKey(x, z, layer);
+		if (checked.contains(key)) return false;
+		long seed = world.getSeed() ^ (x * 341873128712L + z * 132897987541L + layer * 0x9E3779B97F4A7C15L);
+		Random random = new Random(seed);
+		BlockPos center = site(x, z, layer, random);
+		if (!world.isChunkLoaded(center)) return false;
+		checked.add(key);
+
+		if (layer == 0) {
+			// The original single-level rooms used the same seed but a different Y roll.
+			Random legacy = new Random(seed);
+			BlockPos old = new BlockPos(coordinate(x, legacy), -26 + legacy.nextInt(5), coordinate(z, legacy));
+			if (world.isChunkLoaded(old)) upgrade(old, visited.shouldGiveGold(legacy));
+			if (visited.regions.contains(key) && !old.equals(center)) upgrade(center, visited.shouldGiveGold(random));
+		}
+
+		// Fractional layers roll independently for each room. Keep location and loot
+		// random streams unchanged at 1x, and never reroll density on a restart.
+		Random density = new Random(seed ^ 0x7F4A29D6L);
+		float chance = frequency - layer;
+		if (density.nextFloat() < chance && !visited.regions.contains(key)) {
+			generate(x, z, layer, center, random);
+		}
+		if (density.nextFloat() < chance || visited.pendingRewards.contains(key) || visited.pendingFruit.contains(key)) {
+			prepareWorkshop(x, z, layer, new Random(seed ^ 0x62A3D91FL));
+		}
+		if (layer == 0 && !visited.pendingBookChunks.isEmpty()) updateOldBooks(x, z);
+		return true;
 	}
 
 	// Old rooms may have used a retry site. Inspect actual chests in the four chunks of this region.
@@ -179,7 +200,7 @@ public final class UndergroundCaches extends Task.TaskTimer {
 			if (!ItemStack.areEqual(chest.getStack(first), kind.reward())) return false;
 			ItemStack other = chest.getStack(first + 2);
 			if (kind == Kind.CORE) {
-				if (!ItemStack.areEqual(other, new ItemStack(Items.ENDER_PEARL)) && !ItemStack.areEqual(other, EscapeStone.create())) return false;
+				if (!ItemStack.areEqual(other, new ItemStack(Items.ENDER_PEARL)) && !ItemStack.areEqual(other, new ItemStack(Items.CHORUS_FRUIT))) return false;
 			} else if (!ItemStack.areEqual(other, TntDeployer.create())) return false;
 			for (int slot = 0; slot < chest.size(); slot++) {
 				if (slot != first && slot != first + 2 && !chest.getStack(slot).isEmpty()) return false;
@@ -190,13 +211,12 @@ public final class UndergroundCaches extends Task.TaskTimer {
 	}
 
 	// The workshop belongs to a different height band and does not use a potion or apple roll.
-	void prepareWorkshop(int x, int z, Random random) {
-		long key = ChunkPos.toLong(x, z);
+	void prepareWorkshop(int x, int z, int layer, Random random) {
+		long key = regionKey(x, z, layer);
 		boolean existing = visited.workshops.contains(key);
-		if (existing && !visited.pendingRewards.contains(key)) return;
+		if (existing && !visited.pendingRewards.contains(key) && !visited.pendingFruit.contains(key)) return;
 		for (int attempt = 0; attempt < SITE_ATTEMPTS; attempt++) {
-			BlockPos center = new BlockPos(coordinate(x, random), cacheHeight(x + 2, z, world.getSeed(), random),
-					coordinate(z, random));
+			BlockPos center = site(x, z, layer + 2, random);
 			if (!world.isChunkLoaded(center)) continue;
 			if (existing) {
 				// Replay the original location rolls without rebuilding a looted or destroyed workshop.
@@ -204,19 +224,7 @@ public final class UndergroundCaches extends Task.TaskTimer {
 				if (!(entity instanceof ChestBlockEntity)) continue;
 				ChestBlockEntity chest = (ChestBlockEntity) entity;
 				if (chest.getCustomName() == null || !chest.getCustomName().getString().equals(Kind.CORE.label + "补给箱")) continue;
-				// Only the earliest core-only version can legitimately have an empty reward slot.
-				boolean coreOnly = visited.pendingPearls.remove(key);
-				boolean intact = ItemStack.areEqual(chest.getStack(13), ProBow.core())
-						&& (coreOnly ? chest.getStack(15).isEmpty()
-						: ItemStack.areEqual(chest.getStack(15), new ItemStack(Items.ENDER_PEARL)));
-				for (int slot = 0; intact && slot < chest.size(); slot++) {
-					if (slot != 13 && slot != 15 && !chest.getStack(slot).isEmpty()) intact = false;
-				}
-				if (intact) {
-					chest.setStack(15, workshopReward(world.getSeed(), center));
-					chest.markDirty();
-				}
-				visited.pendingRewards.remove(key);
+				upgradeWorkshop(key, center, chest);
 			} else {
 				if (!build(world, center, Kind.CORE)) continue;
 				visited.workshops.add(key);
@@ -226,17 +234,37 @@ public final class UndergroundCaches extends Task.TaskTimer {
 		}
 	}
 
-	private BlockPos site(int x, int z, Random random) {
-		return new BlockPos(coordinate(x, random), cacheHeight(x, z, world.getSeed(), random), coordinate(z, random));
+	private void upgradeWorkshop(long key, BlockPos center, ChestBlockEntity chest) {
+		ItemStack reward = chest.getStack(15);
+		if (visited.pendingFruit.remove(key)) {
+			// Only replace the old marked reward in place. The core or book may already be gone.
+			if (!reward.isOf(Items.HEART_OF_THE_SEA) || reward.getCount() != 1 || !UndergroundItems.marked(reward, "TcUhcEscapeStone")) return;
+			chest.setStack(15, new ItemStack(Items.CHORUS_FRUIT));
+		} else {
+			// Only the earliest core-only version can legitimately have an empty reward slot.
+			visited.pendingRewards.remove(key);
+			boolean coreOnly = visited.pendingPearls.remove(key);
+			if (!ItemStack.areEqual(chest.getStack(13), ProBow.core())) return;
+			if (coreOnly ? !reward.isEmpty() : !ItemStack.areEqual(reward, new ItemStack(Items.ENDER_PEARL))) return;
+			for (int slot = 0; slot < chest.size(); slot++) {
+				if (slot != 13 && slot != 15 && !chest.getStack(slot).isEmpty()) return;
+			}
+			chest.setStack(15, workshopReward(world.getSeed(), center));
+		}
+		chest.markDirty();
 	}
 
-	boolean generate(int x, int z, BlockPos center, Random random) {
+	private BlockPos site(int x, int z, int bandOffset, Random random) {
+		return new BlockPos(coordinate(x, random), cacheHeight(x + bandOffset, z, world.getSeed(), random), coordinate(z, random));
+	}
+
+	boolean generate(int x, int z, int layer, BlockPos center, Random random) {
 		// Select loot once, so blocked spots do not multiply the rare drop chance.
 		Kind kind = visited.shouldGiveGold(random) ? Kind.GOLD : Kind.POTIONS[random.nextInt(Kind.POTIONS.length)];
 		for (int attempt = 0; attempt < SITE_ATTEMPTS; attempt++) {
-			if (attempt != 0) center = site(x, z, random);
+			if (attempt != 0) center = site(x, z, layer, random);
 			if (!world.isChunkLoaded(center) || !build(world, center, kind)) continue;
-			visited.regions.add(ChunkPos.toLong(x, z));
+			visited.regions.add(regionKey(x, z, layer));
 			visited.record(kind);
 			return true;
 		}
@@ -327,6 +355,7 @@ public final class UndergroundCaches extends Task.TaskTimer {
 		final Set<Long> workshops = new HashSet<>();
 		final Set<Long> pendingPearls = new HashSet<>();
 		final Set<Long> pendingRewards = new HashSet<>();
+		final Set<Long> pendingFruit = new HashSet<>();
 		final Set<Long> pendingBookChunks = new HashSet<>();
 
 		int goldCount;
@@ -359,6 +388,12 @@ public final class UndergroundCaches extends Task.TaskTimer {
 			} else {
 				state.pendingRewards.addAll(state.workshops);
 			}
+			if (tag.contains("PendingFruit")) {
+				for (long key : tag.getLongArray("PendingFruit")) state.pendingFruit.add(key);
+			} else {
+				state.pendingFruit.addAll(state.workshops);
+				state.pendingFruit.removeAll(state.pendingRewards);
+			}
 			if (tag.contains("PendingBookChunks")) {
 				for (long key : tag.getLongArray("PendingBookChunks")) state.pendingBookChunks.add(key);
 			} else {
@@ -380,6 +415,7 @@ public final class UndergroundCaches extends Task.TaskTimer {
 			tag.putLongArray("Workshops", workshops.stream().mapToLong(Long::longValue).toArray());
 			tag.putLongArray("PendingPearls", pendingPearls.stream().mapToLong(Long::longValue).toArray());
 			tag.putLongArray("PendingRewards", pendingRewards.stream().mapToLong(Long::longValue).toArray());
+			tag.putLongArray("PendingFruit", pendingFruit.stream().mapToLong(Long::longValue).toArray());
 			tag.putLongArray("PendingBookChunks", pendingBookChunks.stream().mapToLong(Long::longValue).toArray());
 			return tag;
 		}

@@ -83,6 +83,7 @@
 | `merchantFrequency` | `1.0` | 0–10，步长 0.05 | 商人生成倍率。 |
 | `oreFrequency` | `4` | 0–100，步长 1 | 可变矿物生成频率。 |
 | `chestFrequency` | `1.0` | 0–10，步长 0.1 | 奖励宝箱生成频率。 |
+| `undergroundChestFrequency` | `1.0` | 0–4，步长 0.25 | 地下补给房和工坊生成倍率。1 为原数量，0 关闭新生成。开局生效，无需重建地形。 |
 | `trappedChestFrequency` | `0.2` | 0–1，步长 0.05 | 空/陷阱奖励宝箱比例。 |
 | `chestItemFrequency` | `1.0` | 0–10，步长 0.1 | 宝箱可变物品倍率。 |
 | `mobCount` | `70` | 10–300，步长 10 | 怪物数量目标。 |

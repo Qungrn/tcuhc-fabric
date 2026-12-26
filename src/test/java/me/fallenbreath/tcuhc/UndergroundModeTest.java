@@ -7,6 +7,7 @@ import net.minecraft.inventory.CraftingInventory;
 import net.minecraft.screen.ScreenHandler;
 import me.fallenbreath.tcuhc.task.TaskNetherCave;
 import me.fallenbreath.tcuhc.task.TaskScoreboard;
+import me.fallenbreath.tcuhc.util.BookNBT;
 import me.fallenbreath.tcuhc.util.Position;
 import net.minecraft.Bootstrap;
 import net.minecraft.datafixer.Schemas;
@@ -533,10 +534,85 @@ public class UndergroundModeTest {
 	}
 
 	private UndergroundCaches cachesWith(UndergroundCaches.Visited state) {
+		return cachesWith(state, 1.0f);
+	}
+
+	private UndergroundCaches cachesWith(UndergroundCaches.Visited state, float frequency) {
 		PersistentStateManager manager = mock(PersistentStateManager.class);
 		when(world.getPersistentStateManager()).thenReturn(manager);
 		doReturn(state).when(manager).getOrCreate(any(), eq(UndergroundCaches.STATE_KEY));
-		return new UndergroundCaches(world);
+		return new UndergroundCaches(world, frequency);
+	}
+
+	@Test
+	public void configBookControlsUndergroundChestsWithoutRequiringRegen() {
+		Options options = Options.instance;
+		when(UhcGameManager.instance.getOptions()).thenReturn(options);
+		var option = options.getOption("undergroundChestFrequency").orElseThrow();
+		float before = option.getFloatValue();
+		try {
+			option.reset();
+			assertEquals(1.0f, option.getFloatValue());
+			assertFalse(Options.affectsWorldGeneration(option.getId()));
+			ItemStack book = BookNBT.getConfigBook(UhcGameManager.instance, 3);
+			Text page = book.get(DataComponentTypes.WRITTEN_BOOK_CONTENT).pages().getFirst().raw();
+			assertTrue(page.getString().contains("地下宝箱 < 1.0× >"));
+			List<String> commands = new ArrayList<>();
+			page.visit((style, text) -> {
+				if (style.getClickEvent() != null) commands.add(style.getClickEvent().getValue());
+				return java.util.Optional.empty();
+			}, net.minecraft.text.Style.EMPTY);
+			for (String action : List.of("sub", "set", "add")) {
+				assertTrue(commands.contains("/uhc option undergroundChestFrequency " + action));
+			}
+			option.incValue();
+			assertEquals(1.25f, option.getFloatValue());
+			option.decValue();
+			assertEquals(1f, option.getFloatValue());
+			option.setStringValue("0");
+			option.decValue();
+			assertEquals(0f, option.getFloatValue());
+			option.setStringValue("4");
+			option.incValue();
+			assertEquals(4f, option.getFloatValue());
+		} finally {
+			option.setValue(before);
+		}
+	}
+
+	@Test
+	public void chestFrequencyScalesBothRoomsWithoutRerollsOrRefills() {
+		when(world.getPlayers()).thenReturn(List.of(player));
+		when(player.getBoundingBox()).thenReturn(new Box(0, 100, 0, 1, 102, 1));
+		when(world.isChunkLoaded(any(BlockPos.class))).thenReturn(true);
+		when(world.getBlockEntity(any())).thenAnswer(call -> new ChestBlockEntity(call.getArgument(0), Blocks.CHEST.getDefaultState()));
+		border.setSize(300);
+		var state = new UndergroundCaches.Visited();
+		var off = cachesWith(state, 0f);
+		for (int i = 0; i < 10; i++) off.onTimer();
+		verify(world, never()).setBlockState(any(), any());
+		assertEquals(0, state.eligibleCount);
+
+		var half = cachesWith(state, 0.5f);
+		for (int i = 0; i < 10; i++) half.onTimer();
+		assertTrue(state.regions.size() > 0 && state.regions.size() < 25);
+		assertTrue(state.workshops.size() > 0 && state.workshops.size() < 25);
+		clearInvocations(world);
+		state = UndergroundCaches.Visited.read(state.writeNbt(new NbtCompound(), registries));
+		var same = cachesWith(state, 0.5f);
+		for (int i = 0; i < 10; i++) same.onTimer();
+		verify(world, never()).setBlockState(any(), any());
+
+		var twice = cachesWith(state, 2.0f);
+		for (int i = 0; i < 20; i++) twice.onTimer();
+		assertEquals(50, state.regions.size());
+		assertEquals(50, state.workshops.size());
+		assertEquals(50, state.eligibleCount);
+		clearInvocations(world);
+		state = UndergroundCaches.Visited.read(state.writeNbt(new NbtCompound(), registries));
+		var reloaded = cachesWith(state, 2.0f);
+		for (int i = 0; i < 20; i++) reloaded.onTimer();
+		verify(world, never()).setBlockState(any(), any());
 	}
 
 	@Test
@@ -593,7 +669,7 @@ public class UndergroundModeTest {
 			BlockPos blocked = new BlockPos(x * 32 + 5, low + 1, 7);
 			when(world.getBlockState(blocked)).thenReturn(Blocks.WATER.getDefaultState());
 			clearInvocations(world);
-			assertTrue(caches.generate(x, 0, blocked, new Random(x)));
+			assertTrue(caches.generate(x, 0, 0, blocked, new Random(x)));
 			ArgumentCaptor<BlockPos> built = ArgumentCaptor.forClass(BlockPos.class);
 			verify(world).setBlockState(built.capture(), eq(Blocks.CHEST.getDefaultState()));
 			assertNotEquals(blocked, built.getValue());
@@ -646,7 +722,7 @@ public class UndergroundModeTest {
 		when(chest.getStack(UndergroundCaches.BOOK_SLOT)).thenReturn(ItemStack.EMPTY);
 		when(world.getBlockEntity(any())).thenReturn(chest);
 		border.setSize(300);
-		UndergroundCaches caches = new UndergroundCaches(world);
+		UndergroundCaches caches = new UndergroundCaches(world, 1.0f);
 		caches.onTimer();
 		assertEquals(3, state.regions.size());
 		for (int i = 0; i < 10; i++) caches.onTimer();
@@ -659,7 +735,7 @@ public class UndergroundModeTest {
 		caches.onTimer();
 		doReturn(UndergroundCaches.Visited.read(state.writeNbt(new NbtCompound(), registries)))
 				.when(manager).getOrCreate(any(), eq(UndergroundCaches.STATE_KEY));
-		new UndergroundCaches(world).onTimer();
+		new UndergroundCaches(world, 1.0f).onTimer();
 		verify(chest, times(25)).setStack(eq(13), argThat(ProBow::isCore));
 		verify(chest, times(25)).setStack(eq(13), argThat(item -> item.isOf(Items.PRISMARINE_SHARD)));
 	}
@@ -743,14 +819,14 @@ public class UndergroundModeTest {
 		assertEquals(1, chest.getStack(15).getCount());
 		assertTrue(ProBow.isCore(chest.getStack(13)));
 		assertEquals(1, chest.getStack(13).getCount());
-		int stones = 0;
+		int fruits = 0;
 		for (int i = 0; i < 512; i++) {
 			ItemStack item = UndergroundCaches.workshopReward(42, center.add(i * 32, 0, 0));
 			if (item.isOf(Items.ENDER_PEARL)) continue;
-			assertTrue(ItemStack.areEqual(EscapeStone.create(), item));
-			stones++;
+			assertTrue(ItemStack.areEqual(new ItemStack(Items.CHORUS_FRUIT), item));
+			fruits++;
 		}
-		assertTrue(stones > 200 && stones < 312);
+		assertTrue(fruits > 200 && fruits < 312);
 	}
 
 	@Test
@@ -765,9 +841,9 @@ public class UndergroundModeTest {
 			if (scenario != 1) chest.setStack(13, ProBow.core());
 			if (scenario == 2) chest.setStack(15, new ItemStack(Items.DIAMOND));
 			when(world.getBlockEntity(any())).thenReturn(chest);
-			cachesWith(state).prepareWorkshop(0, 0, new Random(42));
+			cachesWith(state).prepareWorkshop(0, 0, 0, new Random(42));
 			if (scenario == 0) {
-				assertTrue(chest.getStack(15).isOf(Items.ENDER_PEARL) || ItemStack.areEqual(chest.getStack(15), EscapeStone.create()));
+				assertTrue(chest.getStack(15).isOf(Items.ENDER_PEARL) || chest.getStack(15).isOf(Items.CHORUS_FRUIT));
 				assertEquals(1, chest.getStack(15).getCount());
 				chest.setStack(15, ItemStack.EMPTY);
 			} else if (scenario == 1) {
@@ -777,7 +853,7 @@ public class UndergroundModeTest {
 				chest.setStack(15, ItemStack.EMPTY);
 			}
 			UndergroundCaches.Visited saved = UndergroundCaches.Visited.read(state.writeNbt(new NbtCompound(), registries));
-			cachesWith(saved).prepareWorkshop(0, 0, new Random(42));
+			cachesWith(saved).prepareWorkshop(0, 0, 0, new Random(42));
 			assertTrue(chest.getStack(15).isEmpty());
 		}
 		verify(world, never()).setBlockState(any(), any());
@@ -789,7 +865,7 @@ public class UndergroundModeTest {
 		old.putLongArray("Workshops", new long[]{0L});
 		old.putLongArray("PendingPearls", new long[0]);
 		when(world.isChunkLoaded(any(BlockPos.class))).thenReturn(true);
-		boolean sawStone = false;
+		boolean sawFruit = false;
 		for (int i = 0; i < 12; i++) {
 			UndergroundCaches.Visited state = UndergroundCaches.Visited.read(old);
 			ChestBlockEntity chest = new ChestBlockEntity(BlockPos.ORIGIN, Blocks.CHEST.getDefaultState());
@@ -797,101 +873,45 @@ public class UndergroundModeTest {
 			chest.setStack(13, ProBow.core());
 			if (i > 0) chest.setStack(15, new ItemStack(Items.ENDER_PEARL));
 			when(world.getBlockEntity(any())).thenReturn(chest);
-			cachesWith(state).prepareWorkshop(0, 0, new Random(i));
+			cachesWith(state).prepareWorkshop(0, 0, 0, new Random(i));
 			assertTrue(state.pendingRewards.isEmpty());
 			if (i == 0) assertTrue(chest.getStack(15).isEmpty());
-			else if (ItemStack.areEqual(chest.getStack(15), EscapeStone.create())) sawStone = true;
+			else if (chest.getStack(15).isOf(Items.CHORUS_FRUIT)) sawFruit = true;
 			else assertTrue(chest.getStack(15).isOf(Items.ENDER_PEARL));
 			chest.setStack(15, ItemStack.EMPTY);
-			cachesWith(UndergroundCaches.Visited.read(state.writeNbt(new NbtCompound(), registries))).prepareWorkshop(0, 0, new Random(i));
+			cachesWith(UndergroundCaches.Visited.read(state.writeNbt(new NbtCompound(), registries))).prepareWorkshop(0, 0, 0, new Random(i));
 			assertTrue(chest.getStack(15).isEmpty());
 		}
-		assertTrue(sawStone);
-	}
-
-	private ItemCooldownManager setupEscape() {
-		when(player.getWorld()).thenReturn(world);
-		when(player.isAlive()).thenReturn(true);
-		when(player.getPos()).thenReturn(new Vec3d(0.5, -30, 0.5));
-		when(world.getRegistryKey()).thenReturn(World.OVERWORLD);
-		when(world.getRandom()).thenReturn(net.minecraft.util.math.random.Random.create(42));
-		when(UhcGameManager.instance.getUndergroundCeiling()).thenReturn(-24);
-		ItemCooldownManager cooldown = mock(ItemCooldownManager.class);
-		when(player.getItemCooldownManager()).thenReturn(cooldown);
-		return cooldown;
+		assertTrue(sawFruit);
 	}
 
 	@Test
-	public void escapeMovesOnlyTheUserAndConsumesOneStone() {
-		ItemCooldownManager cooldown = setupEscape();
-		ItemStack stone = EscapeStone.create();
-		stone.setCount(2);
-		BlockPos feet = new BlockPos(15, -30, 0);
-		when(world.isChunkLoaded(feet)).thenReturn(true);
-		when(world.isAir(feet)).thenReturn(true);
-		when(world.isAir(feet.up())).thenReturn(true);
-		player.fallDistance = 20;
-		assertEquals(ActionResult.PASS, EscapeStone.use(new ItemStack(Items.HEART_OF_THE_SEA), player));
-		assertEquals(ActionResult.SUCCESS, EscapeStone.use(stone, player));
-		verify(player).requestTeleportAndDismount(15.5, -30, 0.5);
-		verify(player).setVelocity(Vec3d.ZERO);
-		assertEquals(0F, player.fallDistance, 0F);
-		verify(cooldown).set(Items.HEART_OF_THE_SEA, 20);
-		when(cooldown.isCoolingDown(Items.HEART_OF_THE_SEA)).thenReturn(true);
-		assertEquals(ActionResult.FAIL, EscapeStone.use(stone, player));
-		assertEquals(1, stone.getCount());
-		when(UhcGameManager.instance.isGamePlaying()).thenReturn(false);
-		assertEquals(ActionResult.PASS, EscapeStone.use(stone, player));
-	}
-
-	@Test
-	public void escapeAvoidsHazardsOtherPlayersAndBothBorders() {
-		setupEscape();
-		Vec3d origin = player.getPos();
-		BlockPos column = new BlockPos(20, -30, 0);
-		when(world.isChunkLoaded(column)).thenReturn(true);
-		BlockPos feet = column.up(3);
-		when(world.isAir(feet)).thenReturn(true);
-		assertNull(EscapeStone.destination(world, origin, -24)); // head blocked
-		when(world.isAir(feet.up())).thenReturn(true);
-		assertNull(EscapeStone.destination(world, origin, -28));
-		border.setSize(41);
-		assertNull(EscapeStone.destination(world, origin, -24));
-		border.setSize(100);
-		when(world.getBlockState(feet.down())).thenReturn(Blocks.MAGMA_BLOCK.getDefaultState(),
-				Blocks.LAVA.getDefaultState(), Blocks.STONE.getDefaultState());
-		assertNull(EscapeStone.destination(world, origin, -24));
-		assertNull(EscapeStone.destination(world, origin, -24));
-		when(world.isPlayerInRange(20.5, -27, 0.5, 3)).thenReturn(true, false);
-		assertNull(EscapeStone.destination(world, origin, -24));
-		assertEquals(feet, EscapeStone.destination(world, origin, -24));
-		when(world.isSkyVisible(feet)).thenReturn(true);
-		ItemStack stone = EscapeStone.create();
-		assertEquals(ActionResult.FAIL, EscapeStone.use(stone, player));
-		assertEquals(1, stone.getCount());
-		verify(player, never()).requestTeleportAndDismount(anyDouble(), anyDouble(), anyDouble());
-		verify(world, never()).setBlockState(any(), any());
-	}
-
-	@Test
-	public void randomDestinationsRespectBothDistanceLimitsFromFractionalPositions() {
-		setupEscape();
-		Vec3d origin = new Vec3d(-0.9, -30.2, 0.83);
+	public void oldWorkshopsReplaceOnlyTheMarkedRewardAndKeepBooks() {
+		var old = new NbtCompound();
+		old.putLongArray("Workshops", new long[]{0L});
+		old.putLongArray("PendingPearls", new long[0]);
+		old.putLongArray("PendingRewards", new long[0]);
+		old.putLongArray("PendingBookChunks", new long[0]);
 		when(world.isChunkLoaded(any(BlockPos.class))).thenReturn(true);
-		when(world.isAir(any(BlockPos.class))).thenAnswer(call -> {
-			int y = ((BlockPos) call.getArgument(0)).getY();
-			return y == -31 || y == -30;
-		});
-		Set<BlockPos> seen = new HashSet<>();
-		for (int i = 0; i < 50; i++) {
-			BlockPos landing = EscapeStone.destination(world, origin, -24);
-			assertNotNull(landing);
-			Vec3d target = Vec3d.ofBottomCenter(landing);
-			assertTrue(origin.squaredDistanceTo(target.x, origin.y, target.z) >= 225);
-			assertTrue(origin.squaredDistanceTo(target) <= 625);
-			seen.add(landing);
+		ItemStack marked = new ItemStack(Items.HEART_OF_THE_SEA);
+		UndergroundItems.mark(marked, "TcUhcEscapeStone");
+		for (ItemStack original : List.of(marked, new ItemStack(Items.HEART_OF_THE_SEA), new ItemStack(Items.ENDER_PEARL), ItemStack.EMPTY)) {
+			var state = UndergroundCaches.Visited.read(old);
+			var chest = new ChestBlockEntity(BlockPos.ORIGIN, Blocks.CHEST.getDefaultState());
+			UndergroundCaches.nameChest(chest, UndergroundCaches.Kind.CORE);
+			chest.setStack(15, original);
+			chest.setStack(UndergroundCaches.BOOK_SLOT, new ItemStack(Items.ENCHANTED_BOOK));
+			when(world.getBlockEntity(any())).thenReturn(chest);
+			cachesWith(state).prepareWorkshop(0, 0, 0, new Random(42));
+			assertTrue(ItemStack.areEqual(original == marked ? new ItemStack(Items.CHORUS_FRUIT) : original, chest.getStack(15)));
+			assertTrue(chest.getStack(13).isEmpty());
+			assertTrue(chest.getStack(UndergroundCaches.BOOK_SLOT).isOf(Items.ENCHANTED_BOOK));
+			chest.setStack(15, ItemStack.EMPTY);
+			var saved = UndergroundCaches.Visited.read(state.writeNbt(new NbtCompound(), registries));
+			assertTrue(saved.pendingFruit.isEmpty());
+			cachesWith(saved).prepareWorkshop(0, 0, 0, new Random(42));
+			assertTrue(chest.getStack(15).isEmpty());
 		}
-		assertTrue(seen.size() > 30);
 	}
 
 	private CraftingInventory table(ItemStack bow, int... slots) {

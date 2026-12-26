@@ -1,6 +1,5 @@
 package me.fallenbreath.tcuhc.mixins.item;
 
-import me.fallenbreath.tcuhc.EscapeStone;
 import me.fallenbreath.tcuhc.TntDeployer;
 import me.fallenbreath.tcuhc.UhcGameManager;
 import me.fallenbreath.tcuhc.UhcGamePlayer;
@@ -35,16 +34,14 @@ public abstract class ItemStackMixin
 	@Inject(method = "use", at = @At("HEAD"), cancellable = true)
 	private void useUndergroundItem(World world, PlayerEntity player, Hand hand, CallbackInfoReturnable<TypedActionResult<ItemStack>> cir) {
 		ItemStack stack = (ItemStack)(Object)this;
-		ActionResult result = EscapeStone.use(stack, player);
-		if (result == ActionResult.PASS) result = TntDeployer.use(stack, player);
+		ActionResult result = TntDeployer.use(stack, player);
 		if (result != ActionResult.PASS) cir.setReturnValue(new TypedActionResult<>(result, stack));
 	}
 
 	@Inject(method = "useOnBlock", at = @At("HEAD"), cancellable = true)
 	private void useUndergroundItemOnBlock(ItemUsageContext context, CallbackInfoReturnable<ActionResult> cir) {
 		ItemStack stack = (ItemStack)(Object)this;
-		ActionResult result = EscapeStone.use(stack, context.getPlayer());
-		if (result == ActionResult.PASS) result = TntDeployer.use(stack, context.getPlayer());
+		ActionResult result = TntDeployer.use(stack, context.getPlayer());
 		if (result != ActionResult.PASS) cir.setReturnValue(result);
 	}
 

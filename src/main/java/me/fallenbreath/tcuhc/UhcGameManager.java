@@ -497,7 +497,7 @@ public class UhcGameManager extends Taskable {
 		if (getGameMode() == EnumMode.UNDERGROUND) {
 			undergroundCeiling = UndergroundMode.START_MAX_Y;
 			undergroundFinalCenter = TaskNetherCave.planUndergroundCenter(uhcOptions, rand);
-			this.addTask(new UndergroundCaches(getOverWorld()));
+			this.addTask(new UndergroundCaches(getOverWorld(), uhcOptions.getFloatOptionValue("undergroundChestFrequency")));
 		}
 		this.destroySpawnPlatform();
 		this.addTask(new TaskTitleCountDown(10, 80, 20));
