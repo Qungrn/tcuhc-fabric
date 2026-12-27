@@ -273,10 +273,7 @@ public class BonusChestFeature extends Feature<DefaultFeatureConfig>
 		}
 		else
 		{
-			fillChestItems(chest, buildCommonItems(), random, false);
-			fillChestItems(chest, buildValuableItems(random), random, true);
-			// Books get their own roll, so an earlier diamond/tool reward cannot suppress them.
-			createBonusBook(world, random).ifPresent(book -> placeBookInEmptySlot(chest, book, random));
+			fillBonusChest(chest, world, random, UhcGameManager.instance.getOptions().getFloatOptionValue("chestItemFrequency"));
 		}
 		placedCount++;
 		if (placedCount % LOG_INTERVAL == 0)
@@ -286,6 +283,34 @@ public class BonusChestFeature extends Feature<DefaultFeatureConfig>
 		return true;
 	}
 
+	static void fillBonusChest(ChestBlockEntity chest, StructureWorldAccess world, Random random, float frequency)
+	{
+		// The two guaranteed stacks are independent of the number of optional loot rolls.
+		fillChestItems(chest, List.of(
+				new RandomItem(1, ignored -> new ItemStack(Items.STICK)),
+				new RandomItem(1, ignored -> new ItemStack(Items.BONE, 2))), random, false);
+		int rolls = (int) frequency;
+		float fraction = frequency - rolls;
+		if (fraction > 0 && random.nextFloat() < fraction) rolls++;
+		if (rolls == 0) return;
+
+		List<RandomItem> common = buildCommonItems();
+		List<RandomItem> valuable = buildValuableItems(random);
+		boolean hasBook = false;
+		for (int i = 0; i < rolls; i++)
+		{
+			fillChestItems(chest, common, random, false);
+			fillChestItems(chest, valuable, random, true);
+			// A book rolls separately from tools and diamonds, with at most one per chest.
+			if (!hasBook)
+			{
+				Optional<ItemStack> book = createBonusBook(world, random);
+				book.ifPresent(stack -> placeItem(chest, stack, random));
+				hasBook = book.isPresent();
+			}
+		}
+	}
+
 	private static void fillChestItems(ChestBlockEntity chest, List<RandomItem> items, Random random, boolean stopAfterFirst)
 	{
 		for (RandomItem item : items)
@@ -293,7 +318,7 @@ public class BonusChestFeature extends Feature<DefaultFeatureConfig>
 			Optional<ItemStack> stack = item.tryCreate(random);
 			if (stack.isPresent())
 			{
-				chest.setStack(random.nextInt(chest.size()), stack.get());
+				placeItem(chest, stack.get(), random);
 				if (stopAfterFirst)
 				{
 					break;
@@ -305,8 +330,6 @@ public class BonusChestFeature extends Feature<DefaultFeatureConfig>
 	private static List<RandomItem> buildCommonItems()
 	{
 		List<RandomItem> items = new ArrayList<>();
-		items.add(new RandomItem(1, random -> new ItemStack(Items.STICK)));
-		items.add(new RandomItem(1, random -> new ItemStack(Items.BONE, 2)));
 		items.add(new RandomItem(2, random -> new ItemStack(Items.STRING)));
 		items.add(new RandomItem(2, random -> new ItemStack(Items.IRON_INGOT, random.nextInt(2) + 1)));
 		items.add(new RandomItem(3, random -> new ItemStack(Items.GOLD_INGOT)));
@@ -373,14 +396,28 @@ public class BonusChestFeature extends Feature<DefaultFeatureConfig>
 		return Optional.empty();
 	}
 
-	private static void placeBookInEmptySlot(ChestBlockEntity chest, ItemStack book, Random random)
+	private static void placeItem(ChestBlockEntity chest, ItemStack stack, Random random)
 	{
-		List<Integer> emptySlots = new ArrayList<>();
-		for (int slot = 0; slot < chest.size(); slot++)
+		// Repeated rolls should stack compatible items, never replace earlier rewards.
+		int start = random.nextInt(chest.size());
+		int empty = -1;
+		for (int i = 0; i < chest.size(); i++)
 		{
-			if (chest.getStack(slot).isEmpty()) emptySlots.add(slot);
+			int slot = (start + i) % chest.size();
+			ItemStack existing = chest.getStack(slot);
+			if (existing.isEmpty())
+			{
+				if (empty < 0) empty = slot;
+			}
+			else if (ItemStack.areItemsAndComponentsEqual(existing, stack)
+					&& existing.getCount() + stack.getCount() <= existing.getMaxCount())
+			{
+				existing.increment(stack.getCount());
+				chest.markDirty();
+				return;
+			}
 		}
-		if (!emptySlots.isEmpty()) chest.setStack(emptySlots.get(random.nextInt(emptySlots.size())), book);
+		if (empty >= 0) chest.setStack(empty, stack);
 	}
 
 	private static ItemStack createEnchantedBook(StructureWorldAccess world, Random random)

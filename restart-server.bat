@@ -5,16 +5,9 @@ rem UhcGameManager.regenerateTerrain() launches this (via `cmd /c`) with the
 rem current server PID as %1, then stops the server. We wait for that process to
 rem die, then hand off to start-server.bat.
 rem
-rem Place this next to the world folder (the server's working directory).
-rem Without it, /uhc regen throws:
-rem     IllegalStateException: Missing regen restart helper
-rem
-rem You must also provide start-server.bat in the same directory - the launch
-rem command is environment-specific. For a Loom dev server that is typically:
-rem     @echo off
-rem     cd /d "%~dp0.."
-rem     call "%~dp0..\gradlew.bat" runServer   (explicit path: cmd may not search .)
-rem and for a real server:
+rem Gradle installs this and scripts\dev\start-server.bat in run\1.21.1 on Windows.
+rem For a standalone server put this file next to server.properties and create
+rem start-server.bat in the same directory with your own launch command, e.g.
 rem     @echo off
 rem     cd /d "%~dp0"
 rem     java -Xmx4G -jar fabric-server-launch.jar nogui
@@ -27,19 +20,10 @@ set "OLD_PID=%~1"
 
 echo [%DATE% %TIME%] regen restart helper started (old pid=%OLD_PID%)>>"%LOG_FILE%"
 
-if "%OLD_PID%"=="" (
-    rem No PID handed over - fall back to a fixed pause.
-    timeout /t 2 /nobreak >nul
-    goto :restart
-)
-
-:waitloop
-tasklist /FI "PID eq %OLD_PID%" 2>nul | find "%OLD_PID%" >nul
-if errorlevel 1 goto :restart
-timeout /t 1 /nobreak >nul
-goto :waitloop
-
-:restart
+rem Java starts this helper with redirected stdin, which breaks the timeout command.
+rem Wait for the actual server process to release session.lock before relaunching.
+powershell.exe -NoProfile -NonInteractive -Command "$ErrorActionPreference='Stop'; if (!$env:OLD_PID) { Start-Sleep -Seconds 2 } else { $old = Get-Process -Id ([int]$env:OLD_PID) -ErrorAction SilentlyContinue; if ($old) { $old.WaitForExit() } }" >>"%LOG_FILE%" 2>&1
+if errorlevel 1 exit /b 1
 if exist "%PID_FILE%" del /q "%PID_FILE%"
 
 if not exist "%DIR%start-server.bat" (

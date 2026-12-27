@@ -17,6 +17,7 @@ import net.minecraft.SharedConstants;
 import net.minecraft.block.Blocks;
 import net.minecraft.block.entity.ChestBlockEntity;
 import net.minecraft.entity.TntEntity;
+import net.minecraft.entity.passive.VillagerEntity;
 import net.minecraft.entity.player.ItemCooldownManager;
 import net.minecraft.entity.player.PlayerInventory;
 import net.minecraft.nbt.NbtCompound;
@@ -53,6 +54,7 @@ import net.minecraft.util.hit.EntityHitResult;
 import net.minecraft.util.math.BlockPos;
 import net.minecraft.util.math.Direction;
 import net.minecraft.util.math.Vec3d;
+import net.minecraft.village.TradeOfferList;
 import net.minecraft.world.World;
 import net.minecraft.world.PersistentStateManager;
 import net.minecraft.util.math.Box;
@@ -538,10 +540,14 @@ public class UndergroundModeTest {
 	}
 
 	private UndergroundCaches cachesWith(UndergroundCaches.Visited state, float frequency) {
+		return cachesWith(state, frequency, 0f);
+	}
+
+	private UndergroundCaches cachesWith(UndergroundCaches.Visited state, float frequency, float merchantFrequency) {
 		PersistentStateManager manager = mock(PersistentStateManager.class);
 		when(world.getPersistentStateManager()).thenReturn(manager);
 		doReturn(state).when(manager).getOrCreate(any(), eq(UndergroundCaches.STATE_KEY));
-		return new UndergroundCaches(world, frequency);
+		return new UndergroundCaches(world, frequency, merchantFrequency);
 	}
 
 	@Test
@@ -621,6 +627,7 @@ public class UndergroundModeTest {
 		var before = manager.getOrCreate(UndergroundCaches.STATE_TYPE, UndergroundCaches.STATE_KEY);
 		before.regions.add(125L);
 		before.workshops.add(-34L);
+		before.merchants.add(-92L);
 		before.pendingBookChunks.add(7L);
 		before.record(UndergroundCaches.Kind.GOLD);
 		manager.save();
@@ -630,9 +637,80 @@ public class UndergroundModeTest {
 		assertNotNull(after);
 		assertEquals(before.regions, after.regions);
 		assertEquals(before.workshops, after.workshops);
+		assertEquals(before.merchants, after.merchants);
 		assertEquals(before.pendingBookChunks, after.pendingBookChunks);
 		assertEquals(1, after.goldCount);
 		assertEquals(1, after.eligibleCount);
+	}
+
+	@Test
+	public void merchantOffersChargeExactPricesAndSellPlainFlightOneRockets() {
+		TradeOfferList offers = UndergroundMerchant.offers();
+		assertEquals(4, offers.size());
+		List<ItemStack> costs = List.of(new ItemStack(Items.COBBLESTONE, 24), new ItemStack(Items.DIAMOND, 32),
+				new ItemStack(Items.COBBLESTONE, 64), new ItemStack(Items.DIAMOND, 10));
+		List<ItemStack> results = List.of(new ItemStack(Items.OAK_LOG), new ItemStack(Items.ELYTRA),
+				new ItemStack(Items.FIREWORK_ROCKET, 3), new ItemStack(Items.TRIDENT));
+		for (int i = 0; i < offers.size(); i++) {
+			var offer = offers.get(i);
+			ItemStack payment = costs.get(i);
+			assertTrue(ItemStack.areEqual(payment, offer.getDisplayedFirstBuyItem()));
+			assertTrue(offer.getSecondBuyItem().isEmpty());
+			assertEquals(0f, offer.getPriceMultiplier());
+			assertSame(offer, offers.getValidOffer(payment, ItemStack.EMPTY, i));
+			assertFalse(offer.matchesBuyItems(payment.copyWithCount(payment.getCount() - 1), ItemStack.EMPTY));
+			assertTrue(offer.depleteBuyItems(payment, ItemStack.EMPTY));
+			assertTrue(payment.isEmpty());
+			assertTrue(ItemStack.areEqual(results.get(i), offer.getSellItem()));
+		}
+		var fireworks = offers.get(2).getSellItem().get(DataComponentTypes.FIREWORKS);
+		assertNotNull(fireworks);
+		assertEquals(1, fireworks.flightDuration());
+		assertTrue(fireworks.explosions().isEmpty());
+	}
+
+	@Test
+	public void merchantsGenerateOncePerRegionIndependentlyOfChestDensity() {
+		when(world.getPlayers()).thenReturn(List.of(player));
+		when(player.getBoundingBox()).thenReturn(new Box(0, 100, 0, 1, 102, 1));
+		when(world.isChunkLoaded(any(BlockPos.class))).thenReturn(true);
+		when(world.spawnEntity(any(VillagerEntity.class))).thenReturn(true);
+		border.setSize(300);
+		var state = UndergroundCaches.Visited.read(new NbtCompound());
+		try (var villagers = mockConstruction(VillagerEntity.class)) {
+			var caches = cachesWith(state, 0f, 10f);
+			for (int i = 0; i < 10; i++) caches.onTimer();
+			assertEquals(25, state.merchants.size());
+			assertEquals(25, villagers.constructed().size());
+			assertTrue(state.isDirty());
+			assertTrue(state.regions.isEmpty() && state.workshops.isEmpty());
+			assertEquals(0, state.eligibleCount);
+			for (VillagerEntity merchant : villagers.constructed()) {
+				verify(merchant).setOffers(argThat(offers -> offers.size() == 4));
+				verify(merchant).setAiDisabled(true);
+				verify(merchant).setInvulnerable(true);
+				verify(merchant).setPersistent();
+				verify(world).spawnEntity(merchant);
+			}
+			var saved = UndergroundCaches.Visited.read(state.writeNbt(new NbtCompound(), registries));
+			var reloaded = cachesWith(saved, 0f, 10f);
+			for (int i = 0; i < 10; i++) reloaded.onTimer();
+			assertEquals(25, villagers.constructed().size());
+		}
+	}
+
+	@Test
+	public void rejectedMerchantsLeaveNoEmptyStallsOrGenerationRecords() {
+		when(world.getPlayers()).thenReturn(List.of(player));
+		when(player.getBoundingBox()).thenReturn(new Box(0, 100, 0, 1, 102, 1));
+		when(world.isChunkLoaded(any(BlockPos.class))).thenReturn(true);
+		var state = new UndergroundCaches.Visited();
+		try (var villagers = mockConstruction(VillagerEntity.class)) {
+			cachesWith(state, 0f, 10f).onTimer();
+			assertFalse(villagers.constructed().isEmpty());
+			assertTrue(state.merchants.isEmpty());
+			verify(world, never()).setBlockState(any(), any(), anyInt());
+		}
 	}
 
 	@Test
@@ -722,7 +800,7 @@ public class UndergroundModeTest {
 		when(chest.getStack(UndergroundCaches.BOOK_SLOT)).thenReturn(ItemStack.EMPTY);
 		when(world.getBlockEntity(any())).thenReturn(chest);
 		border.setSize(300);
-		UndergroundCaches caches = new UndergroundCaches(world, 1.0f);
+		UndergroundCaches caches = new UndergroundCaches(world, 1.0f, 0f);
 		caches.onTimer();
 		assertEquals(3, state.regions.size());
 		for (int i = 0; i < 10; i++) caches.onTimer();
@@ -735,7 +813,7 @@ public class UndergroundModeTest {
 		caches.onTimer();
 		doReturn(UndergroundCaches.Visited.read(state.writeNbt(new NbtCompound(), registries)))
 				.when(manager).getOrCreate(any(), eq(UndergroundCaches.STATE_KEY));
-		new UndergroundCaches(world, 1.0f).onTimer();
+		new UndergroundCaches(world, 1.0f, 0f).onTimer();
 		verify(chest, times(25)).setStack(eq(13), argThat(ProBow::isCore));
 		verify(chest, times(25)).setStack(eq(13), argThat(item -> item.isOf(Items.PRISMARINE_SHARD)));
 	}

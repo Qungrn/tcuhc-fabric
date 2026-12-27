@@ -17,5 +17,9 @@
 <section><strong>隐身药水</strong><input readonly aria-label="隐身药水" onclick="this.select()" value="/give @s minecraft:potion[potion_contents={potion:&quot;minecraft:invisibility&quot;}] 1"><button>复制</button></section>
 <section><strong>速度药水</strong><input readonly aria-label="速度药水" onclick="this.select()" value="/give @s minecraft:potion[potion_contents={potion:&quot;minecraft:swiftness&quot;}] 1"><button>复制</button></section>
 <section><strong>金苹果</strong><input readonly aria-label="金苹果" onclick="this.select()" value="/give @s minecraft:golden_apple 1"><button>复制</button></section>
+<h2>地下商人</h2><p>建议先用旁观模式传送到红白顶摊位，确认站位安全后切回生存模式。右键村民，逐项选择交易。</p>
+<section><strong>传送到最近的已加载地下商人柜台前</strong><input readonly aria-label="传送到地下商人" onclick="this.select()" value="/execute at @e[type=minecraft:villager,tag=tcuhc.underground_merchant,sort=nearest,limit=1] run tp @s ~ ~ ~2 180 0"><button>复制</button></section>
+<section><strong>圆石 ×88（原木和烟花各换一次）</strong><input readonly aria-label="圆石 ×88" onclick="this.select()" value="/give @s minecraft:cobblestone 88"><button>复制</button></section>
+<section><strong>钻石 ×42（鞘翅和三叉戟各换一次）</strong><input readonly aria-label="钻石 ×42" onclick="this.select()" value="/give @s minecraft:diamond 42"><button>复制</button></section>
 
 <script>for(const b of document.querySelectorAll('button')) b.onclick=async()=>{const el=b.previousElementSibling; el.select(); let ok=false;try{await navigator.clipboard.writeText(el.value);ok=true}catch{try{ok=document.execCommand('copy')}catch{}} b.textContent=ok?'已复制':'按 Ctrl+C';setTimeout(()=>b.textContent='复制',1600)}</script></html>

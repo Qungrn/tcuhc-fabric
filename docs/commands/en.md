@@ -31,6 +31,8 @@ This document covers the commands in the current TC UHC build. `<value>` is requ
 
 `/uhc regen` deletes and rebuilds the current match worlds. Back up any world data that must be retained. `forceStart` is for diagnostics or deliberate bypasses; incomplete terrain can cause poor gameplay.
 
+On Windows, `runServer` installs the development restart scripts in `run/1.21.1/`. Run `.\gradlew.bat installDevRestartHelpers` from the project root to restore missing scripts while the server is running. For a standalone server, put the supplied `restart-server.bat` and your own `start-server.bat` beside `server.properties` (use executable `.sh` scripts on Linux). After confirming regeneration, wait for the automatic restart and reconnect when the console shows `Done`. Check `regen-restart.log` if the server stays offline.
+
 ## Changing an option
 
 Use `/uhc option <name> <add|sub|set>`.
@@ -85,7 +87,7 @@ Enum inputs accept constant names without case sensitivity. The principal values
 | `chestFrequency` | `1.0` | 0–10, step 0.1 | Bonus-chest frequency. |
 | `undergroundChestFrequency` | `1.0` | 0–4, step 0.25 | Underground supply room and workshop density. 1 preserves the original density and 0 disables new rooms. Applies at match start without terrain regeneration. |
 | `trappedChestFrequency` | `0.2` | 0–1, step 0.05 | Empty/trapped bonus-chest share. |
-| `chestItemFrequency` | `1.0` | 0–10, step 0.1 | Variable chest-loot multiplier. |
+| `chestItemFrequency` | `1.0` | 0–10, step 0.1 | Optional loot rolls per new surface or seabed bonus chest. Zero leaves only a stick and bones. At 1.5, half the chests get a second roll. Each chest can contain at most one enchanted book. |
 | `mobCount` | `70` | 10–300, step 10 | Monster population target. |
 | `netherPregenerate` | `true` | boolean | Include the Nether in pre-generation. |
 | `pregenerateOnStart` | `true` | boolean | Automatically pre-generate after server startup. |

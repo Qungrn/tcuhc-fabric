@@ -127,6 +127,8 @@ public class UhcPlayerManager
 			if (gameManager.hasGameEnded())
 				player.changeGameMode(GameMode.SPECTATOR);
 			else {
+				// A player who was offline during the lobby reset can still have last match's XP.
+				clearMatchExperience(player);
 				player.getAttributeInstance(EntityAttributes.GENERIC_MAX_HEALTH).setBaseValue(20);
 				player.changeGameMode(gameManager.getConfigManager().isConfiguring()
 						? GameMode.SURVIVAL : GameMode.ADVENTURE);
@@ -207,6 +209,7 @@ public class UhcPlayerManager
 				playermp.changeGameMode(GameMode.SURVIVAL);
 				playermp.setCameraEntity(playermp);
 				playermp.clearStatusEffects();
+				clearMatchExperience(playermp);
 				playermp.getAttributeInstance(EntityAttributes.GENERIC_MAX_HEALTH).setBaseValue(20);
 				playermp.getInventory().clear();
 				this.randomSpawnPosition(playermp);
@@ -283,6 +286,12 @@ public class UhcPlayerManager
 	public void resetHealthAndFood(ServerPlayerEntity player) {
 		player.setHealth(player.getMaxHealth());
 		player.getHungerManager().add(20, 20);
+	}
+
+	public static void clearMatchExperience(ServerPlayerEntity player) {
+		player.setExperienceLevel(0);
+		player.setExperiencePoints(0);
+		player.totalExperience = 0;
 	}
 	
 	public Collection<UhcGamePlayer> getAllPlayers() {
@@ -712,6 +721,9 @@ public class UhcPlayerManager
 			case HUNTER:
 			case GHOSTHUNTER:
 			case BOSS: {
+				if (combatPlayerList.isEmpty()) {
+					return failTeamForm("没有参战玩家，无法随机分配阵营。");
+				}
 				UhcGamePlayer boss = combatPlayerList.get(UhcGameManager.rand.nextInt(combatPlayerList.size()));
 				teams.add(new UhcGameTeam().setColorTeam(UhcGameColor.RED).addPlayer(boss));
 				UhcGameTeam team = new UhcGameTeam().setColorTeam(UhcGameColor.BLUE);
@@ -813,6 +825,9 @@ public class UhcPlayerManager
 				if (!alright) {
 					operator.ifPresent(player -> player.sendMessage(Text.literal(Formatting.DARK_RED + "当前被选择为 Boss 的玩家超过一人。"), false));
 					return failTeamForm("Boss 模式下只能有一名玩家被选择为 Boss。" );
+				}
+				if (boss == null) {
+					return failTeamForm("无人选择 Boss，无法开始游戏。请一名玩家选择 Boss 阵营。");
 				}
 				teams.add(new UhcGameTeam().setColorTeam(UhcGameColor.RED).addPlayer(boss));
 				UhcGameTeam team = new UhcGameTeam().setColorTeam(UhcGameColor.BLUE);

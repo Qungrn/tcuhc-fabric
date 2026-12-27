@@ -8,6 +8,7 @@ import net.minecraft.block.entity.ChestBlockEntity;
 import net.minecraft.datafixer.DataFixTypes;
 import net.minecraft.enchantment.Enchantment;
 import net.minecraft.enchantment.EnchantmentLevelEntry;
+import net.minecraft.entity.passive.VillagerEntity;
 import net.minecraft.item.EnchantedBookItem;
 import net.minecraft.item.ItemStack;
 import net.minecraft.item.Items;
@@ -21,6 +22,7 @@ import net.minecraft.server.network.ServerPlayerEntity;
 import net.minecraft.server.world.ServerWorld;
 import net.minecraft.text.Text;
 import net.minecraft.util.math.BlockPos;
+import net.minecraft.util.math.Box;
 import net.minecraft.util.math.ChunkPos;
 import net.minecraft.util.math.MathHelper;
 import net.minecraft.registry.RegistryKeys;
@@ -45,12 +47,14 @@ public final class UndergroundCaches extends Task.TaskTimer {
 	private final ServerWorld world;
 	private final Visited visited;
 	private final float frequency;
+	private final float merchantChance;
 	private final Set<Long> checked = new HashSet<>();
 
-	UndergroundCaches(ServerWorld world, float frequency) {
+	UndergroundCaches(ServerWorld world, float frequency, float merchantFrequency) {
 		super(0, 5);
 		this.world = world;
 		this.frequency = frequency;
+		this.merchantChance = merchantFrequency * 0.1F;
 		this.visited = world.getPersistentStateManager().getOrCreate(STATE_TYPE, STATE_KEY);
 	}
 
@@ -169,8 +173,27 @@ public final class UndergroundCaches extends Task.TaskTimer {
 		if (density.nextFloat() < chance || visited.pendingRewards.contains(key) || visited.pendingFruit.contains(key)) {
 			prepareWorkshop(x, z, layer, new Random(seed ^ 0x62A3D91FL));
 		}
-		if (layer == 0 && !visited.pendingBookChunks.isEmpty()) updateOldBooks(x, z);
+		if (layer == 0) {
+			if (!visited.pendingBookChunks.isEmpty()) updateOldBooks(x, z);
+			if (merchantChance > 0 && !visited.merchants.contains(key)) {
+				prepareMerchant(x, z, key, new Random(seed ^ 0x79BF36A51DL));
+			}
+		}
 		return true;
+	}
+
+	// One independent roll per region, even when chest generation is disabled or multiplied.
+	private void prepareMerchant(int x, int z, long key, Random random) {
+		if (random.nextFloat() >= merchantChance) return;
+		for (int attempt = 0; attempt < SITE_ATTEMPTS; attempt++) {
+			// The first supply room and workshop use offsets 0 and 2.
+			BlockPos center = site(x, z, 1, random);
+			if (!world.isChunkLoaded(center) || !canBuild(world, center)) continue;
+			if (!UndergroundMerchant.build(world, center)) continue;
+			visited.merchants.add(key);
+			visited.markDirty();
+			return;
+		}
 	}
 
 	// Old rooms may have used a retry site. Inspect actual chests in the four chunks of this region.
@@ -316,17 +339,25 @@ public final class UndergroundCaches extends Task.TaskTimer {
 		return region * 32 + random.nextInt(2) * 16 + 3 + random.nextInt(10);
 	}
 
-	static boolean build(ServerWorld world, BlockPos center, Kind kind) {
+	private static boolean canBuild(ServerWorld world, BlockPos center) {
 		BlockPos min = center.add(-2, -1, -2);
 		BlockPos max = center.add(2, 3, 2);
 		if (!world.getWorldBorder().contains(min) || !world.getWorldBorder().contains(max)) return false;
+		Box bounds = Box.enclosing(min, max);
 		for (ServerPlayerEntity player : world.getPlayers()) {
-			if (player.getBoundingBox().intersects(min.getX(), min.getY(), min.getZ(),
-					max.getX() + 1, max.getY() + 1, max.getZ() + 1)) return false;
+			if (player.getBoundingBox().intersects(bounds)) return false;
 		}
 		for (BlockPos pos : BlockPos.iterate(min, max)) {
 			if (!UndergroundMode.canExcavate(world, pos)) return false;
 		}
+		// A later chest layer must not entomb a merchant in an existing stall.
+		return world.getEntitiesByClass(VillagerEntity.class, bounds, villager -> true).isEmpty();
+	}
+
+	static boolean build(ServerWorld world, BlockPos center, Kind kind) {
+		if (!canBuild(world, center)) return false;
+		BlockPos min = center.add(-2, -1, -2);
+		BlockPos max = center.add(2, 3, 2);
 		// Open archways face all four directions so a cave can expose the colored pillars.
 		for (BlockPos pos : BlockPos.iterate(min, max)) {
 			int x = Math.abs(pos.getX() - center.getX());
@@ -353,6 +384,7 @@ public final class UndergroundCaches extends Task.TaskTimer {
 	static final class Visited extends PersistentState {
 		final Set<Long> regions = new HashSet<>();
 		final Set<Long> workshops = new HashSet<>();
+		final Set<Long> merchants = new HashSet<>();
 		final Set<Long> pendingPearls = new HashSet<>();
 		final Set<Long> pendingRewards = new HashSet<>();
 		final Set<Long> pendingFruit = new HashSet<>();
@@ -378,6 +410,7 @@ public final class UndergroundCaches extends Task.TaskTimer {
 			state.eligibleCount = tag.getInt("EligibleCount");
 			for (long key : tag.getLongArray("Regions")) state.regions.add(key);
 			for (long key : tag.getLongArray("Workshops")) state.workshops.add(key);
+			for (long key : tag.getLongArray("Merchants")) state.merchants.add(key);
 			if (tag.contains("PendingPearls")) {
 				for (long key : tag.getLongArray("PendingPearls")) state.pendingPearls.add(key);
 			} else {
@@ -413,6 +446,7 @@ public final class UndergroundCaches extends Task.TaskTimer {
 			tag.putInt("EligibleCount", eligibleCount);
 			tag.putLongArray("Regions", regions.stream().mapToLong(Long::longValue).toArray());
 			tag.putLongArray("Workshops", workshops.stream().mapToLong(Long::longValue).toArray());
+			tag.putLongArray("Merchants", merchants.stream().mapToLong(Long::longValue).toArray());
 			tag.putLongArray("PendingPearls", pendingPearls.stream().mapToLong(Long::longValue).toArray());
 			tag.putLongArray("PendingRewards", pendingRewards.stream().mapToLong(Long::longValue).toArray());
 			tag.putLongArray("PendingFruit", pendingFruit.stream().mapToLong(Long::longValue).toArray());

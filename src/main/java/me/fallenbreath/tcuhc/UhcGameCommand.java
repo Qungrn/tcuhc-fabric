@@ -35,6 +35,7 @@ import net.minecraft.world.gen.noise.NoiseRouter;
 
 import java.io.File;
 import java.io.IOException;
+import java.io.UncheckedIOException;
 import java.util.ArrayList;
 import java.util.Collection;
 import java.util.List;
@@ -870,11 +871,22 @@ public class UhcGameCommand
 		if (regen_confirm)
 		{
 			regen_confirm = false;
-			UhcGameManager.regenerateTerrain();
+			try
+			{
+				UhcGameManager.regenerateTerrain();
+			}
+			catch (IllegalStateException | UncheckedIOException e)
+			{
+				UhcGameManager.LOG.error("Failed to schedule terrain regeneration", e);
+				String message = e instanceof UhcGameManager.MissingRestartHelperException
+						? "未重新生成地形。请在服务端目录放置重启脚本 " + String.join(" 或 ", UhcGameManager.restartHelperNames()) + " 后重试。"
+						: "地形重生成失败。请检查重启脚本和存档写入权限，详情见服务端日志。";
+				sender.sendError(Text.literal(message));
+				return 0;
+			}
 		}else {
 			regen_confirm = true;
-			UhcGameManager.instance.broadcastMessage("有管理员准备重新生成地形，请再次输入 /uhc regen 确认，或使用 /uhc cancelRegen 取消");
-
+			UhcGameManager.instance.broadcastMessage("重新生成地形会删除当前世界并重启服务器。请先备份，再次输入 /uhc regen 确认，或使用 /uhc cancelRegen 取消。");
 		}
 		return 1;
 	}

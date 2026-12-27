@@ -40,18 +40,17 @@ import net.minecraft.world.GameMode;
 import net.minecraft.world.GameRules;
 import net.minecraft.world.Heightmap;
 import net.minecraft.world.World;
+import net.minecraft.world.border.WorldBorder;
 import net.minecraft.world.level.ServerWorldProperties;
 import org.apache.logging.log4j.LogManager;
 import org.apache.logging.log4j.Logger;
 
 import java.io.File;
 import java.io.IOException;
-import java.lang.management.ManagementFactory;
-import java.nio.file.Path;
-import java.nio.file.Files;
 import java.io.UncheckedIOException;
+import java.nio.file.Files;
+import java.nio.file.Path;
 import java.util.ArrayList;
-import java.util.Arrays;
 import java.util.Comparator;
 import java.util.List;
 import java.util.Locale;
@@ -211,7 +210,7 @@ public class UhcGameManager extends Taskable {
 				this.setPregenerateComplete();
 			}
 		}
-		SpawnPlatform.generatePlatform(this, getOverWorld());
+		this.generateSpawnPlatform();
 		this.addTask(new TaskHUDInfo(mcServer));
 		preGenBufferManager.installScheduler();
 		this.warnOnStaleTerrain();
@@ -340,48 +339,50 @@ public class UhcGameManager extends Taskable {
 		return ((MinecraftServerAccessor)instance.mcServer).getSession().getDirectory(WorldSavePath.ROOT).toAbsolutePath().normalize();
 	}
 
-	private static Path getServerRootPath() {
-		Path worldRoot = ((MinecraftServerAccessor)instance.mcServer).getSession().getDirectory(WorldSavePath.ROOT);
-		Path cwd = new File(".").getAbsoluteFile().toPath().normalize();
-		Path serverRoot = worldRoot.toAbsolutePath().getParent();
-		return serverRoot != null ? serverRoot : cwd;
+	private static boolean isWindows() {
+		return System.getProperty("os.name", "").toLowerCase(Locale.ROOT).startsWith("windows");
 	}
 
-	private static boolean isWindows() {
-		return System.getProperty("os.name", "").toLowerCase(Locale.ROOT).contains("win");
+	static List<String> restartHelperNames() {
+		return isWindows() ? List.of("restart-server.bat", "restart-server.cmd") : List.of("restart-server.sh");
+	}
+
+	static class MissingRestartHelperException extends IllegalStateException {
+		MissingRestartHelperException(List<Path> directories) {
+			super("Missing regen restart helper " + restartHelperNames() + " in " + directories);
+		}
+	}
+
+	static Path findRestartHelper(Path world, Path cwd) {
+		// WorldSavePath.ROOT ends in "/.". Taking its parent before normalizing
+		// would search inside the save that will be wiped on the next boot.
+		Path parent = world.toAbsolutePath().normalize().getParent();
+		List<Path> directories = parent == null || parent.equals(cwd) ? List.of(cwd) : List.of(cwd, parent);
+		for (Path directory : directories) {
+			for (String name : restartHelperNames()) {
+				Path helper = directory.resolve(name);
+				if (Files.isRegularFile(helper)) return helper;
+			}
+		}
+		throw new MissingRestartHelperException(directories);
 	}
 
 	private static Path getRegenRestartHelperPath() {
-		Path serverRootPath = getServerRootPath();
-		String[] helperNames = isWindows()
-				? new String[]{"restart-server.bat", "restart-server.cmd"}
-				: new String[]{"restart-server.sh"};
-		for (String helperName : helperNames) {
-			Path helperPath = serverRootPath.resolve(helperName);
-			if (helperPath.toFile().exists()) {
-				return helperPath;
-			}
-			Path cwdHelperPath = new File(helperName).toPath().toAbsolutePath();
-			if (cwdHelperPath.toFile().exists()) {
-				return cwdHelperPath;
-			}
-		}
-		throw new IllegalStateException("Missing regen restart helper (" + Arrays.toString(helperNames) + ") under " + serverRootPath);
+		return findRestartHelper(getWorldRootPath(), Path.of("").toAbsolutePath());
 	}
 
 	private static void launchRegenRestartHelper(Path helperPath) {
-		String runtimeName = ManagementFactory.getRuntimeMXBean().getName();
-		String pid = runtimeName.contains("@") ? runtimeName.substring(0, runtimeName.indexOf('@')) : runtimeName;
+		String pid = Long.toString(ProcessHandle.current().pid());
 		try {
 			List<String> command = isWindows()
-					? Arrays.asList("cmd", "/c", helperPath.toAbsolutePath().toString(), pid)
-					: Arrays.asList(helperPath.toAbsolutePath().toString(), pid);
-			LOG.info("Launching regen restart helper {} for pid {}", command, pid);
+					? List.of("cmd.exe", "/d", "/c", ".\\" + helperPath.getFileName(), pid)
+					: List.of(helperPath.toAbsolutePath().toString(), pid);
+			LOG.info("Launching regen restart helper {} for pid {}", helperPath, pid);
 			ProcessBuilder processBuilder = new ProcessBuilder(command);
 			processBuilder.directory(helperPath.toAbsolutePath().getParent().toFile());
 			processBuilder.start();
 		} catch (IOException e) {
-			throw new RuntimeException("Failed to launch regen restart helper", e);
+			throw new UncheckedIOException("Failed to launch regen restart helper", e);
 		}
 	}
 
@@ -497,7 +498,8 @@ public class UhcGameManager extends Taskable {
 		if (getGameMode() == EnumMode.UNDERGROUND) {
 			undergroundCeiling = UndergroundMode.START_MAX_Y;
 			undergroundFinalCenter = TaskNetherCave.planUndergroundCenter(uhcOptions, rand);
-			this.addTask(new UndergroundCaches(getOverWorld(), uhcOptions.getFloatOptionValue("undergroundChestFrequency")));
+			this.addTask(new UndergroundCaches(getOverWorld(), uhcOptions.getFloatOptionValue("undergroundChestFrequency"),
+					uhcOptions.getFloatOptionValue("merchantFrequency")));
 		}
 		this.destroySpawnPlatform();
 		this.addTask(new TaskTitleCountDown(10, 80, 20));
@@ -515,7 +517,7 @@ public class UhcGameManager extends Taskable {
 			player.changeGameMode(GameMode.SPECTATOR);
 			player.setCameraEntity(player);
 		});
-		removeWorldBorder();
+		resetWorldBorders(WorldBorder.STATIC_AREA_SIZE);
 		TaskScoreboard.hideScoreboard();
 		bossInfo.ifPresent(info -> info.setVisible(false));
 		bossInfo = Optional.empty();
@@ -606,14 +608,16 @@ public class UhcGameManager extends Taskable {
 				if (weather == weather.THUNDER)
 					worldinfo.setThundering(true);
 			}
-			world.getWorldBorder().setSize(borderStart);
 		}
+		resetWorldBorders(borderStart);
 		mcServer.setDifficulty(difficulty, true);
 	}
 	
-	private void removeWorldBorder() {
+	private void resetWorldBorders(double size) {
 		for (ServerWorld world : mcServer.getWorlds()) {
-			world.getWorldBorder().setSize(world.getWorldBorder().getMaxRadius());
+			WorldBorder border = world.getWorldBorder();
+			border.setCenter(0, 0);
+			border.setSize(size); // Also cancels any shrink still in progress.
 		}
 	}
 	
@@ -729,7 +733,16 @@ public class UhcGameManager extends Taskable {
 		);
 	}
 	
-	public void generateSpawnPlatform() { SpawnPlatform.generatePlatform(this, getOverWorld()); }
+	public void generateSpawnPlatform() {
+		// Vanilla persists the final circle and match respawn rule even if the server
+		// stops mid-game. Restore the lobby before placing it or teleporting anyone.
+		resetWorldBorders(WorldBorder.STATIC_AREA_SIZE);
+		for (ServerWorld world : mcServer.getWorlds()) {
+			world.getGameRules().get(GameRules.DO_IMMEDIATE_RESPAWN).set(false, mcServer);
+		}
+		SpawnPlatform.generatePlatform(this, getOverWorld());
+	}
+
 	public void destroySpawnPlatform() { SpawnPlatform.destroyPlatform(getOverWorld()); }
 	
 	public void startConfiguration(ServerPlayerEntity operator) {
@@ -760,7 +773,6 @@ public class UhcGameManager extends Taskable {
 		isGamePlaying = false;
 		isGameEnded = false;
 		this.cancelTasks();
-		removeWorldBorder();
 		TaskScoreboard.hideScoreboard();
 		bossInfo.ifPresent(info -> info.setVisible(false));
 		bossInfo = Optional.empty();
@@ -773,10 +785,6 @@ public class UhcGameManager extends Taskable {
 		// Restore the template and its safe positions before teleporting players back.
 		this.generateSpawnPlatform();
 		playerManager.resetForNextGame();
-		// Back to vanilla behaviour outside a match; initWorlds turns it on again next game.
-		for (ServerWorld world : mcServer.getWorlds()) {
-			world.getGameRules().get(GameRules.DO_IMMEDIATE_RESPAWN).set(false, mcServer);
-		}
 		this.addTask(new TaskHUDInfo(mcServer));
 		this.broadcastMessage(Formatting.GOLD + "已返回大厅，可以配置下一局游戏了。");
 	}

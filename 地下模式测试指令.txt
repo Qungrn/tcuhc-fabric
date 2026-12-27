@@ -48,3 +48,12 @@ TNT ×64
 
 金苹果
 /give @s minecraft:golden_apple 1
+
+传送到最近的已加载地下商人柜台前（建议旁观模式）
+/execute at @e[type=minecraft:villager,tag=tcuhc.underground_merchant,sort=nearest,limit=1] run tp @s ~ ~ ~2 180 0
+
+圆石 ×88（原木和烟花各换一次）
+/give @s minecraft:cobblestone 88
+
+钻石 ×42（鞘翅和三叉戟各换一次）
+/give @s minecraft:diamond 42

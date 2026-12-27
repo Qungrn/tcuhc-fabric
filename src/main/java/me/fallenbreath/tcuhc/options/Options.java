@@ -133,12 +133,12 @@ public class Options {
 		addOption(new Option("caveCloseTime", "洞穴关闭时间", new OptionType.IntegerType(0, 1000000, 100), 5100).setDescription("洞穴被禁用的时间，地下模式在此时进入终圈。"));
 		addOption(new Option("greenhandTime", "新手保护时长", new OptionType.IntegerType(0, 1000000, 100), 4800).setDescription("新手保护持续的时间。"));
 
-		addOption(new Option("merchantFrequency", "商人频率", new OptionType.FloatType(0.0f, 10.0f, 0.05f), 1.0f).setNeedToSave().setDescription("商人出现的频率。"));
+		addOption(new Option("merchantFrequency", "商人频率", new OptionType.FloatType(0.0f, 10.0f, 0.05f), 1.0f).setNeedToSave().setDescription("地表商人随地形生成。地下模式开局时，每个 32×32 区域按倍率 × 10% 尝试生成一个商人摊位。0 关闭新生成。"));
 		addOption(new Option("oreFrequency", "矿物频率", new OptionType.IntegerType(0, 100, 1), 4).setNeedToSave().setDescription("钻石、青金石和金矿等可变矿物的生成频率。"));
 		addOption(new Option("chestFrequency", "奖励宝箱", new OptionType.FloatType(0.0f, 10.0f, 0.1f), 1.0f).setNeedToSave().setDescription("奖励宝箱生成的频率。"));
 		addOption(new Option("undergroundChestFrequency", "地下宝箱", new OptionType.FloatType(0.0f, 4.0f, 0.25f), 1.0f).setDescription("地下模式补给房和工坊的生成倍率（0～4）。1 为原数量，0 关闭新生成。开局生效，不影响已有箱子和出生箱。"));
 		addOption(new Option("trappedChestFrequency", "空宝箱", new OptionType.FloatType(0.0f, 1.0f, 0.05f), 0.2f).setNeedToSave().setDescription("空奖励宝箱的出现频率。"));
-		addOption(new Option("chestItemFrequency", "宝箱掉落", new OptionType.FloatType(0.0f, 10.0f, 0.1f), 1.0f).setNeedToSave().setDescription("奖励宝箱内可变物品的生成频率。"));
+		addOption(new Option("chestItemFrequency", "宝箱掉落", new OptionType.FloatType(0.0f, 10.0f, 0.1f), 1.0f).setNeedToSave().setDescription("新地图奖励箱的随机物品抽取次数。0 只留木棍和骨头，1.5 有一半概率多抽一次。每箱最多一本附魔书，不影响地下补给房和工坊。"));
 		addOption(new Option("mobCount", "怪物数量", new OptionType.IntegerType(10, 300, 10), 70).setNeedToSave().setDescription("调整世界中的怪物数量。"));
 		addOption(new Option("netherPregenerate", "地狱预生成", new OptionType.BooleanType(), true).setDescription("是否在预生成阶段一并预生成地狱。关闭可明显缩短预生成总耗时，地狱区块将在玩家进入时按需生成。"));
 		addOption(new Option("pregenerateOnStart", "启动时预生成", new OptionType.BooleanType(), true).setDescription("服务器启动后是否自动预生成世界。关闭后世界创建完即视为就绪，需要预生成时用 /uhc regen 重新生成。"));

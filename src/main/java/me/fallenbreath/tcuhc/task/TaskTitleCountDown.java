@@ -59,6 +59,8 @@ public class TaskTitleCountDown extends TaskTimer {
 				player.changeGameMode(GameMode.SURVIVAL);
 				player.setInvulnerable(false);
 				player.clearStatusEffects();
+				// Clear lobby XP before the underground kit grants its one-time 100 levels.
+				UhcPlayerManager.clearMatchExperience(player);
 				UhcGameManager.instance.getUhcPlayerManager().resetHealthAndFood(player);
 				player.resetStat(Stats.CUSTOM.getOrCreateStat(Stats.TIME_SINCE_REST));  // no free phantom
 				if(UhcGameManager.getBattleType() == UhcGameManager.EnumBattleType.ICARUS) {

@@ -32,8 +32,7 @@ import java.util.List;
  * {@code LootManager.apply()} we run once right after the server has started and rewrite the
  * already-loaded tables in place (via the LootTable/LootPool accessor mixins).</p>
  *
- * <p>This is what makes the {@code oreFrequency} and {@code chestItemFrequency} options meaningful
- * again; before this was ported those two options had no reader at all.</p>
+ * <p>Bonus chest items are rolled separately in {@code BonusChestFeature}.</p>
  */
 public class LootInjector
 {
