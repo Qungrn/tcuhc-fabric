@@ -108,9 +108,12 @@ def main() -> int:
         "without it the client shows the death panel and waits for a click",
     )
     lobby = without_comments(section(gm, "public void returnToLobby()"))
+    startup = without_comments(section(gm, "public void onServerInited()"))
+    platform = without_comments(section(gm, "public void generateSpawnPlatform()"))
     r.check(
-        "returning to the lobby restores vanilla respawn behaviour",
-        "DO_IMMEDIATE_RESPAWN" in lobby and "set(false, mcServer)" in lobby,
+        "both startup and returning to the lobby restore vanilla respawn behaviour",
+        "generateSpawnPlatform()" in lobby and "generateSpawnPlatform()" in startup
+        and "DO_IMMEDIATE_RESPAWN" in platform and "set(false, mcServer)" in platform,
         "the gamerule is a match-time setting, not a permanent one",
     )
     respawn = without_comments(section(pm, "public void onPlayerRespawn("))

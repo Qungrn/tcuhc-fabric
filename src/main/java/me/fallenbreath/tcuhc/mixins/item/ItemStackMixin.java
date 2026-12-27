@@ -1,5 +1,6 @@
 package me.fallenbreath.tcuhc.mixins.item;
 
+import me.fallenbreath.tcuhc.TntDeployer;
 import me.fallenbreath.tcuhc.UhcGameManager;
 import me.fallenbreath.tcuhc.UhcGamePlayer;
 import me.fallenbreath.tcuhc.util.PlayerItems;
@@ -16,6 +17,8 @@ import net.minecraft.sound.SoundEvents;
 import net.minecraft.text.Text;
 import net.minecraft.util.ActionResult;
 import net.minecraft.util.Formatting;
+import net.minecraft.util.Hand;
+import net.minecraft.util.TypedActionResult;
 import net.minecraft.util.math.BlockPos;
 import net.minecraft.util.math.Vec3d;
 import net.minecraft.world.World;
@@ -28,6 +31,20 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfoReturnable;
 @Mixin(ItemStack.class)
 public abstract class ItemStackMixin
 {
+	@Inject(method = "use", at = @At("HEAD"), cancellable = true)
+	private void useUndergroundItem(World world, PlayerEntity player, Hand hand, CallbackInfoReturnable<TypedActionResult<ItemStack>> cir) {
+		ItemStack stack = (ItemStack)(Object)this;
+		ActionResult result = TntDeployer.use(stack, player);
+		if (result != ActionResult.PASS) cir.setReturnValue(new TypedActionResult<>(result, stack));
+	}
+
+	@Inject(method = "useOnBlock", at = @At("HEAD"), cancellable = true)
+	private void useUndergroundItemOnBlock(ItemUsageContext context, CallbackInfoReturnable<ActionResult> cir) {
+		ItemStack stack = (ItemStack)(Object)this;
+		ActionResult result = TntDeployer.use(stack, context.getPlayer());
+		if (result != ActionResult.PASS) cir.setReturnValue(result);
+	}
+
 	@Inject(
 			method = "postMine",
 			at = @At(

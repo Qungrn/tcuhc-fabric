@@ -12,7 +12,7 @@ Run the complete local build with Java 21:
 ./gradlew clean build
 ```
 
-The dedicated-server smoke test is destructive to the development `run` directory and is therefore guarded locally. GitHub Actions runs it in a fresh checkout. To run it deliberately on a disposable local checkout:
+The dedicated-server smoke test writes its own configuration and world under `build/smoke-server/`. Development servers use `run/1.21.1/`. The Gradle test task runs the Underground tests with Fabric Loader and JUnit. To run the server check locally after reviewing the Minecraft EULA, use the following command.
 
 ```bash
 python tests/smoke_server.py --allow-local

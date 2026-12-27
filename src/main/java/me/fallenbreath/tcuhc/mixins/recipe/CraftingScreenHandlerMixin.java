@@ -1,6 +1,7 @@
 package me.fallenbreath.tcuhc.mixins.recipe;
 
 import me.fallenbreath.tcuhc.recipe.ArmorRepairCrafting;
+import me.fallenbreath.tcuhc.recipe.RecipeProBow;
 import net.minecraft.entity.player.PlayerEntity;
 import net.minecraft.inventory.CraftingResultInventory;
 import net.minecraft.inventory.Inventory;
@@ -29,7 +30,7 @@ public abstract class CraftingScreenHandlerMixin extends ScreenHandler
 	}
 
 	@Inject(method = "onContentChanged", at = @At("TAIL"))
-	private void tcuhc$showArmorRepairResult(Inventory inventory, CallbackInfo ci)
+	private void tcuhc$showSpecialResult(Inventory inventory, CallbackInfo ci)
 	{
 		if (this.player.getWorld().isClient() || inventory != this.input || !this.result.getStack(0).isEmpty())
 		{
@@ -37,6 +38,7 @@ public abstract class CraftingScreenHandlerMixin extends ScreenHandler
 		}
 
 		ItemStack result = ArmorRepairCrafting.craft(this.input);
+		if (result.isEmpty()) result = RecipeProBow.craft(this.input);
 		if (!result.isEmpty())
 		{
 			this.result.setStack(0, result);

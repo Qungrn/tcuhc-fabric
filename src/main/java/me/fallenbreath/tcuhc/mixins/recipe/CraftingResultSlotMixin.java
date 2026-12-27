@@ -1,6 +1,7 @@
 package me.fallenbreath.tcuhc.mixins.recipe;
 
 import me.fallenbreath.tcuhc.recipe.ArmorRepairCrafting;
+import me.fallenbreath.tcuhc.recipe.RecipeProBow;
 import net.minecraft.entity.player.PlayerEntity;
 import net.minecraft.inventory.RecipeInputInventory;
 import net.minecraft.item.ItemStack;
@@ -20,9 +21,10 @@ public abstract class CraftingResultSlotMixin
 	@Shadow protected abstract void onCrafted(ItemStack stack);
 
 	@Inject(method = "onTakeItem", at = @At("HEAD"), cancellable = true)
-	private void tcuhc$consumeArmorRepairInputs(PlayerEntity player, ItemStack stack, CallbackInfo ci)
+	private void tcuhc$consumeSpecialInputs(PlayerEntity player, ItemStack stack, CallbackInfo ci)
 	{
 		ItemStack expected = ArmorRepairCrafting.craft(this.input);
+		if (expected.isEmpty()) expected = RecipeProBow.craft(this.input);
 		if (expected.isEmpty() || !ItemStack.areItemsAndComponentsEqual(expected, stack))
 		{
 			return;

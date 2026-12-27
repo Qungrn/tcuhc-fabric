@@ -1,5 +1,6 @@
 package me.fallenbreath.tcuhc.mixins.entity;
 
+import me.fallenbreath.tcuhc.UndergroundMode;
 import net.minecraft.block.BlockState;
 import net.minecraft.block.Blocks;
 import net.minecraft.entity.EntityType;
@@ -36,7 +37,7 @@ public abstract class SpectralArrowEntityMixin extends PersistentProjectileEntit
 	@Override
 	protected void onCollision(HitResult hitResult)
 	{
-		if (hitResult.getType() == HitResult.Type.BLOCK && this.isCritical())
+		if (!UndergroundMode.isTunnelArrow(this) && hitResult.getType() == HitResult.Type.BLOCK && this.isCritical())
 		{
 			this.updatePosition(hitResult.getPos().getX(), hitResult.getPos().getY(), hitResult.getPos().getZ());
 			this.explode();

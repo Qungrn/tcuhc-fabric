@@ -1,5 +1,6 @@
 package me.fallenbreath.tcuhc.mixins.entity;
 
+import me.fallenbreath.tcuhc.UndergroundMode;
 import net.minecraft.block.BlockState;
 import net.minecraft.block.Blocks;
 import net.minecraft.component.DataComponentTypes;
@@ -44,7 +45,7 @@ public abstract class ArrowEntityMixin extends PersistentProjectileEntity {
     @Inject(method = "tick", at = @At("HEAD"))
     public void explodeOnTick(CallbackInfo ci)
     {
-        if(!this.inGround && airTime++ > (this.isCritical()? 2 : 4) && this.isLuckArrow() &&
+        if(!this.inGround && airTime++ > (this.isCritical()? 2 : 4) && this.isLuckArrow() && !UndergroundMode.isTunnelArrow(this) &&
                 this.getVelocity().length() > 1.0F) {
             explode(0.7F * (float)Math.sqrt(1.0F + airTime * 0.2F + this.getVelocity().length() * 0.1F));
         }

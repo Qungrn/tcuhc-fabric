@@ -1,9 +1,13 @@
+import java.nio.channels.FileChannel
+import java.nio.file.Files
+
 plugins {
 	id 'fabric-loom' version '1.7.1'
 	id 'maven-publish'
 }
 
 repositories {
+	mavenCentral()
 	maven {
 		url 'https://masa.dy.fi/maven'
 	}
@@ -30,6 +34,8 @@ def fabricApiModules = [
 ]
 
 dependencies {
+	testImplementation "net.fabricmc:fabric-loader-junit:${project.loader_version}"
+	testImplementation 'org.mockito:mockito-core:5.14.2'
 	//to change the versions see the gradle.properties file
 	minecraft "com.mojang:minecraft:${project.minecraft_version}"
 	mappings "net.fabricmc:yarn:${project.yarn_mappings}:v2"
@@ -54,6 +60,51 @@ dependencies {
 
 loom {
 	accessWidenerPath = file("src/main/resources/tcuhc.accesswidener")
+	// Loom sets the working directory at execution time. Keep tests and older saves separate.
+	runs.named("server") {
+		runDir(project.hasProperty("tcuhcSmokeTest") ? "build/smoke-server" : "run/1.21.1")
+	}
+}
+
+// Isolated test servers must never relaunch the development world.
+if (System.getProperty("os.name").startsWith("Windows")) {
+	def dir = file("run/1.21.1")
+	def installHelpers = tasks.register("installDevRestartHelpers") {
+		onlyIf { project.loom.runs.getByName("server").runDir == "run/1.21.1" }
+		doLast {
+			def restart = new File(dir, "restart-server.bat")
+			def template = project.file("restart-server.bat")
+			if (new File(dir, "restart-server.cmd").exists()) return
+			if (restart.exists() && Files.mismatch(restart.toPath(), template.toPath()) != -1) return
+			dir.mkdirs()
+			def start = new File(dir, "start-server.bat")
+			if (!start.exists()) Files.copy(project.file("scripts/dev/start-server.bat").toPath(), start.toPath())
+			if (!restart.exists()) Files.copy(template.toPath(), restart.toPath())
+		}
+	}
+	tasks.named("runServer") {
+		dependsOn(installHelpers)
+		doFirst {
+			if (project.loom.runs.getByName("server").runDir != "run/1.21.1") return
+			// A second JVM truncates latest.log before Minecraft notices the world lock.
+			def config = new File(dir, "server.properties")
+			def settings = new Properties()
+			if (config.isFile()) config.withInputStream { settings.load(it) }
+			def lockFile = new File(dir, settings.getProperty("level-name", "world") + "/session.lock")
+			if (lockFile.isFile()) FileChannel.open(lockFile.toPath()).withCloseable { channel ->
+				def lock = channel.tryLock(0, Long.MAX_VALUE, true)
+				if (!lock) throw new GradleException("The UHC world is already open. Connect to the running server or wait for it to stop.")
+				lock.release()
+			}
+		}
+	}
+}
+
+test {
+	useJUnitPlatform()
+	systemProperty "fabric.side", "server"
+	workingDir = file("$buildDir/test-server")
+	doFirst { workingDir.mkdirs() }
 }
 
 processResources {

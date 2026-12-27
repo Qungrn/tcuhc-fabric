@@ -52,6 +52,7 @@ import net.minecraft.util.Hand;
 import net.minecraft.text.Text;
 import net.minecraft.util.Formatting;
 import net.minecraft.util.math.BlockPos;
+import net.minecraft.util.math.Vec3d;
 import net.minecraft.world.GameMode;
 import net.minecraft.world.World;
 import org.apache.commons.lang3.mutable.MutableBoolean;
@@ -126,6 +127,8 @@ public class UhcPlayerManager
 			if (gameManager.hasGameEnded())
 				player.changeGameMode(GameMode.SPECTATOR);
 			else {
+				// A player who was offline during the lobby reset can still have last match's XP.
+				clearMatchExperience(player);
 				player.getAttributeInstance(EntityAttributes.GENERIC_MAX_HEALTH).setBaseValue(20);
 				player.changeGameMode(gameManager.getConfigManager().isConfiguring()
 						? GameMode.SURVIVAL : GameMode.ADVENTURE);
@@ -206,6 +209,7 @@ public class UhcPlayerManager
 				playermp.changeGameMode(GameMode.SURVIVAL);
 				playermp.setCameraEntity(playermp);
 				playermp.clearStatusEffects();
+				clearMatchExperience(playermp);
 				playermp.getAttributeInstance(EntityAttributes.GENERIC_MAX_HEALTH).setBaseValue(20);
 				playermp.getInventory().clear();
 				this.randomSpawnPosition(playermp);
@@ -282,6 +286,12 @@ public class UhcPlayerManager
 	public void resetHealthAndFood(ServerPlayerEntity player) {
 		player.setHealth(player.getMaxHealth());
 		player.getHungerManager().add(20, 20);
+	}
+
+	public static void clearMatchExperience(ServerPlayerEntity player) {
+		player.setExperienceLevel(0);
+		player.setExperiencePoints(0);
+		player.totalExperience = 0;
 	}
 	
 	public Collection<UhcGamePlayer> getAllPlayers() {
@@ -587,7 +597,13 @@ public class UhcPlayerManager
 			}
 			player.getRealPlayer().ifPresent(playermp -> {
 				playermp.changeGameMode(GameMode.SURVIVAL);
-				if (respawnPos != null) {
+				Position target = respawnPos;
+				if (UhcGameManager.getGameMode() == EnumMode.UNDERGROUND) {
+					BlockPos feet = UndergroundMode.respawn(gameManager.getOverWorld(), playermp, respawnPos);
+					playermp.setSpawnPoint(World.OVERWORLD, feet, 0, true, false);
+					target = new Position(Vec3d.ofBottomCenter(feet), World.OVERWORLD, playermp.getYaw(), 0);
+				}
+				if (target != null) {
 					// 5s Resistance V + 3s Blindness I
 					playermp.addStatusEffect(new StatusEffectInstance(StatusEffects.RESISTANCE, 100, 4));
 					playermp.addStatusEffect(new StatusEffectInstance(StatusEffects.BLINDNESS, 60, 0));
@@ -595,9 +611,10 @@ public class UhcPlayerManager
 						playermp.getInventory().clear();
 					}
 					playermp.teleport(
-							UhcGameManager.instance.getMinecraftServer().getWorld(respawnPos.dimension),
-							respawnPos.pos.x, respawnPos.pos.y, respawnPos.pos.z, respawnPos.yaw, respawnPos.pitch
+							UhcGameManager.instance.getMinecraftServer().getWorld(target.dimension),
+							target.pos.x, target.pos.y, target.pos.z, target.yaw, target.pitch
 					);
+					if (UndergroundMode.active()) FinalCircleCompass.restore(playermp, gameManager.getUndergroundFinalCenter());
 				}
 			});
 			player.resetDeathPos();
@@ -611,6 +628,8 @@ public class UhcPlayerManager
 				String msg;
 				if (usingMoral) {
 					msg = " 已被道德值复活。";
+				} else if (UhcGameManager.getGameMode() == EnumMode.UNDERGROUND) {
+					msg = " 已在地下安全区复活。";
 				} else {
 					msg = " 获得了 +1s" + (respawnPos != null ? "，并回到了死亡地点。" : "，且保留了背包。");
 				}
@@ -669,6 +688,7 @@ public class UhcPlayerManager
 		
 		teams.clear();
 		switch (UhcGameManager.getGameMode()) {
+			case UNDERGROUND:
 			case NORMAL:
 			case KING:{
 				int playerCount = combatPlayerList.size();
@@ -701,6 +721,9 @@ public class UhcPlayerManager
 			case HUNTER:
 			case GHOSTHUNTER:
 			case BOSS: {
+				if (combatPlayerList.isEmpty()) {
+					return failTeamForm("没有参战玩家，无法随机分配阵营。");
+				}
 				UhcGamePlayer boss = combatPlayerList.get(UhcGameManager.rand.nextInt(combatPlayerList.size()));
 				teams.add(new UhcGameTeam().setColorTeam(UhcGameColor.RED).addPlayer(boss));
 				UhcGameTeam team = new UhcGameTeam().setColorTeam(UhcGameColor.BLUE);
@@ -735,6 +758,7 @@ public class UhcPlayerManager
 		
 		teams.clear();
 		switch (UhcGameManager.getGameMode()) {
+			case UNDERGROUND:
 			case NORMAL:
 			case KING: {
 				int playerCount = combatPlayerList.size();
@@ -801,6 +825,9 @@ public class UhcPlayerManager
 				if (!alright) {
 					operator.ifPresent(player -> player.sendMessage(Text.literal(Formatting.DARK_RED + "当前被选择为 Boss 的玩家超过一人。"), false));
 					return failTeamForm("Boss 模式下只能有一名玩家被选择为 Boss。" );
+				}
+				if (boss == null) {
+					return failTeamForm("无人选择 Boss，无法开始游戏。请一名玩家选择 Boss 阵营。");
 				}
 				teams.add(new UhcGameTeam().setColorTeam(UhcGameColor.RED).addPlayer(boss));
 				UhcGameTeam team = new UhcGameTeam().setColorTeam(UhcGameColor.BLUE);
@@ -902,6 +929,8 @@ public class UhcPlayerManager
 		}
 		if (gameManager.getOptions().getBooleanOptionValue("greenhandProtect"))
 			chest.setStack(slot++, new ItemStack(Items.GOLDEN_APPLE, playerCnt));
+		if (UhcGameManager.getGameMode() == EnumMode.UNDERGROUND)
+			UndergroundCaches.rollBook(chest, gameManager.getOverWorld());
 		chest.markDirty();
 	}
 
@@ -922,6 +951,10 @@ public class UhcPlayerManager
 			@Override
 			public void onFindPlayer(ServerPlayerEntity player) {
 				BlockPos newpos = homePos.add(UhcGameManager.rand.nextInt(5) - 2, 0, UhcGameManager.rand.nextInt(5) - 2);
+				if (UhcGameManager.getGameMode() == EnumMode.UNDERGROUND) {
+					if (newpos.equals(homePos)) newpos = homePos.east(); // avoid the supply chest
+					player.setSpawnPoint(World.OVERWORLD, newpos, 0, true, false);
+				}
 				player.requestTeleport(newpos.getX() + 0.5, newpos.getY() + 0.5, newpos.getZ() + 0.5);
 				player.getAttributeInstance(EntityAttributes.GENERIC_MAX_HEALTH).setBaseValue(health);
 				player.fallDistance = 0.0f;
@@ -933,6 +966,22 @@ public class UhcPlayerManager
 		World world = gameManager.getOverWorld();
 		int borderStart = gameManager.getOptions().getIntegerOptionValue("borderStart");
 		switch (UhcGameManager.getGameMode()) {
+			case UNDERGROUND: {
+				SpawnPosition positions = new SpawnPosition(teams.size(), borderStart);
+				int index = UhcGameManager.rand.nextInt(UndergroundMode.SPAWN_LAYERS);
+				for (UhcGameTeam team : teams) {
+					BlockPos anchor = positions.nextPos();
+					int member = 0;
+					for (UhcGamePlayer player : team.getPlayers()) {
+						BlockPos site = UndergroundMode.spawnSite(anchor, index++, member++);
+						BlockPos chest = gameManager.buildSmallHouse(site, team.getTeamColor().dyeColor);
+						this.addInitialEquipments(chest, 1);
+						double health = 20.0 * this.playersPerTeam / team.getPlayerCount();
+						gameManager.addTask(new TaskInitPlayer(player, chest, health));
+					}
+				}
+				break;
+			}
 			case NORMAL:
 			case KING: {
 				SpawnPosition spawnPosition = new SpawnPosition(teams.size(), borderStart);

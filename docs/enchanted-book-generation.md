@@ -16,7 +16,7 @@
 | 仅海战 | 固定引雷 I 书 | 1/64 = 1.5625% |
 | 仅海战 | 固定激流 I 书 | 1/64 = 1.5625% |
 
-上述结果来自一次 64 等分的互斥抽取，每箱最多一本书。普通和 ICARUS 非空箱总出书率为 6.25%，海战为 9.375%；空箱仍然不出书。
+表中为默认 1 倍时的概率。每轮使用一次 64 等分的互斥抽取，每箱最多一本书。普通和 ICARUS 每轮出书率为 6.25%，海战为 9.375%。空箱不出书。
 
 旧逻辑把随机书排在钻石等物品之后，实际约 4.67% 才能出随机书。现在概率直接由独立抽取决定，不再受到这些物品的顺序影响。书从原珍贵物品池移除后，也不再阻挡排在它后面的非书奖励。
 
@@ -34,16 +34,16 @@
 
 等级仍以 75% I、25% II 抽取，再限制在对应附魔的合法等级范围内；例如水下速掘只有 I，因此不会再生成水下速掘 II。
 
-当前没有可配置的附魔书专用概率、种类或等级选项。`chestItemFrequency` 虽在配置中存在，但当前奖励箱填充路径未读取它；增加这个选项不能直接提高这里的附魔书概率。
+配置书中的「宝箱掉落」`chestItemFrequency` 决定每个新奖励箱的随机物品抽取轮数。每箱固定放入 1 根木棍和 2 根骨头。0 倍时只放固定物品，1 倍抽一轮，2.5 倍抽两轮后有 50% 概率再抽一轮。每轮包含普通物品、珍贵物品和独立的附魔书抽取。已出书后不再抽书。该选项不改变箱子数量，也不影响出生箱、建筑箱、地下补给房和工坊。
 
-对应修改位置：`BonusChestFeature.createBonusBook` 控制独立出书概率，三个 `*_ENCHANTMENTS` 数组控制种类，`createEnchantedBook` 控制随机等级，`createSpecificEnchantedBook` 限制合法等级，`placeBookInEmptySlot` 避免覆盖已有奖励。
+`BonusChestFeature.fillBonusChest` 控制轮数，`createBonusBook` 控制独立出书概率，三个 `*_ENCHANTMENTS` 数组控制种类，`createEnchantedBook` 控制随机等级，`createSpecificEnchantedBook` 限制合法等级，`placeItem` 避免覆盖已有奖励。
 
 新规则只对使用新版代码填充的新奖励箱生效。重启不会清空已生成的箱子或删除玩家已有的书。
 
 ## 其他代码路径
 
 - 原版村民附魔书交易由 `TradeOffersEnchantBookFactoryMixin` 将每个交易的最大使用次数改为 1；该 Mixin 不修改附魔类型、等级或价格。
-- `loot_tables/` 中还有结构箱和旧奖励箱 JSON，其中 `enchant_with_levels` 使用附魔能力等级生成书，不等于 I/II 等附魔等级。它们不是上述 `BonusChestFeature` 的填箱来源；本次未对所有结构箱逐个做运行验证。
+- 自定义建筑的 6 张战利品表位于 `data/tcuhc/loot_table/`。原地图仍带战利品表的箱子可在首次打开时生成物品。已打开且清除了战利品表的箱子不会补货。
 - 旧 `BonusChestGenerator` 使用奖励箱 JSON，但当前 `TcUhcMod` 没有注册这个生成器。
 
 ## 验证

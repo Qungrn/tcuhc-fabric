@@ -31,6 +31,8 @@
 
 `/uhc regen` 会删除并重建比赛世界，请先备份需要保留的数据。`forceStart` 适合诊断或有意跳过预生成，地形不完整时会影响比赛体验。
 
+Windows 开发服的 `runServer` 会在 `run/1.21.1/` 安装重启脚本。若脚本缺失，可在项目根目录执行 `.\gradlew.bat installDevRestartHelpers` 补齐，无需停服。独立服务端请在 `server.properties` 所在目录放置仓库提供的 `restart-server.bat` 和自己的 `start-server.bat`（Linux 对应两个可执行的 `.sh` 脚本）。确认重生成后请等待自动重启，看到 `Done` 再连接。若未自动启动，请检查 `regen-restart.log`。
+
 ## 修改配置项
 
 语法为 `/uhc option <name> <add|sub|set>`。
@@ -48,7 +50,7 @@
 /uhc option pregenerateOnStart sub
 ```
 
-枚举常量名不区分大小写。主要取值为：`gameMode`：`NORMAL`、`SOLO`、`BOSS`、`GHOST`、`BOMBER`、`KING`、`HUNTER`、`GHOSTHUNTER`；`battleType`：`NORMAL`、`MARINE`、`ICARUS`；`levelType`：`DEFAULT`、`AMPLIFIED`、`LARGEBIOMES`；`difficulty`：`PEACEFUL`、`EASY`、`NORMAL`、`HARD`；`weather`：`NORMAL`、`CLEAR`、`RAIN`、`THUNDER`。布尔值可输入 `true`、`false` 或界面显示的中文值。
+枚举常量名不区分大小写。主要取值为：`gameMode`：`NORMAL`、`SOLO`、`BOSS`、`GHOST`、`BOMBER`、`KING`、`HUNTER`、`GHOSTHUNTER`、`UNDERGROUND`；`battleType`：`NORMAL`、`MARINE`、`ICARUS`；`levelType`：`DEFAULT`、`AMPLIFIED`、`LARGEBIOMES`；`difficulty`：`PEACEFUL`、`EASY`、`NORMAL`、`HARD`；`weather`：`NORMAL`、`CLEAR`、`RAIN`、`THUNDER`。布尔值可输入 `true`、`false` 或界面显示的中文值。
 
 ### 配置项列表
 
@@ -59,7 +61,7 @@
 | `levelType` | `DEFAULT` | `DEFAULT`、`AMPLIFIED`、`LARGEBIOMES` | 主世界地形类型。 |
 | `disableOceanBiomes` | `true` | 布尔值 | 非海战模式下把海洋群系替换为陆地。 |
 | `randomTeams` | `true` | 布尔值 | 随机分队或手动选队。 |
-| `teamCount` | `4` | 2–8，步长 1 | 普通模式队伍数量。 |
+| `teamCount` | `4` | 2–8，步长 1 | 普通、国王和地下模式的队伍数量。 |
 | `enemyCompass` | `true` | 布尔值 | 敌人指南针与持有提示总开关，所有模式立即生效。 |
 | `compassInterval` | `0` | 0–300 游戏秒，步长 5 | 0 为自动（普通 60 秒、猎人 1 秒）；1–300 为自定义，立即重新定位。 |
 | `difficulty` | `HARD` | 原版难度 | 对局难度。 |
@@ -78,13 +80,14 @@
 | `borderStartTime` | `1800` | 0–1,000,000 秒，步长 100 | 边界开始收缩的时间。 |
 | `borderEndTime` | `4800` | 0–1,000,000 秒，步长 100 | 第一次收缩结束的时间。 |
 | `netherCloseTime` | `4800` | 0–1,000,000 秒，步长 100 | 地狱和末地关闭时间。 |
-| `caveCloseTime` | `5100` | 0–1,000,000 秒，步长 100 | 洞穴关闭时间。 |
+| `caveCloseTime` | `5100` | 0–1,000,000 秒，步长 100 | 洞穴关闭时间，也是[地下模式](../underground.md)进入终圈的时间。 |
 | `greenhandTime` | `4800` | 0–1,000,000 秒，步长 100 | 新手保护持续时间。 |
 | `merchantFrequency` | `1.0` | 0–10，步长 0.05 | 商人生成倍率。 |
 | `oreFrequency` | `4` | 0–100，步长 1 | 可变矿物生成频率。 |
 | `chestFrequency` | `1.0` | 0–10，步长 0.1 | 奖励宝箱生成频率。 |
+| `undergroundChestFrequency` | `1.0` | 0–4，步长 0.25 | 地下补给房和工坊生成倍率。1 为原数量，0 关闭新生成。开局生效，无需重建地形。 |
 | `trappedChestFrequency` | `0.2` | 0–1，步长 0.05 | 空/陷阱奖励宝箱比例。 |
-| `chestItemFrequency` | `1.0` | 0–10，步长 0.1 | 宝箱可变物品倍率。 |
+| `chestItemFrequency` | `1.0` | 0–10，步长 0.1 | 新生成的地表和海底奖励箱的随机物品抽取次数。0 只保留木棍和骨头，1.5 表示抽一次后有 50% 概率再抽一次。每箱最多一本附魔书。 |
 | `mobCount` | `70` | 10–300，步长 10 | 怪物数量目标。 |
 | `netherPregenerate` | `true` | 布尔值 | 预生成时是否包括地狱。 |
 | `pregenerateOnStart` | `true` | 布尔值 | 服务器启动后是否自动预生成。 |
